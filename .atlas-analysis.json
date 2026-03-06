@@ -1,0 +1,129 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Kraken TUI",
+  "projectDescription": "Rust-powered terminal UI library with TypeScript/Bun FFI bindings for building interactive CLI applications with native performance",
+  "theme": "aspen",
+  "primaryColor": "#89b4fa",
+  "lightColor": "#cdd6f4",
+  "darkColor": "#1e1e2e",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/widgets",
+              "concepts/layout",
+              "concepts/styling",
+              "concepts/events"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/imperative-api",
+              "guides/jsx-reconciler",
+              "guides/theming",
+              "guides/animations",
+              "guides/accessibility"
+            ]
+          },
+          {
+            "group": "Examples",
+            "pages": [
+              "examples/hello-world",
+              "examples/interactive-form",
+              "examples/dashboard",
+              "examples/jsx-app"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/kraken",
+              "api/widget",
+              "api/theme",
+              "api/events"
+            ]
+          },
+          {
+            "group": "Widgets",
+            "pages": [
+              "api/widgets/box",
+              "api/widgets/text",
+              "api/widgets/input",
+              "api/widgets/textarea",
+              "api/widgets/select",
+              "api/widgets/scrollbox"
+            ]
+          },
+          {
+            "group": "JSX & Reactivity",
+            "pages": [
+              "api/jsx/render",
+              "api/jsx/signals",
+              "api/jsx/components",
+              "api/jsx/loop"
+            ]
+          },
+          {
+            "group": "Styling & Animation",
+            "pages": [
+              "api/styling/colors",
+              "api/styling/layout",
+              "api/styling/borders",
+              "api/animation/properties",
+              "api/animation/easing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Native Rust performance with TypeScript ergonomics via Bun FFI",
+    "Flexbox-based layout engine powered by Taffy",
+    "Composable widget system (Box, Text, Input, TextArea, Select, ScrollBox)",
+    "Rich text rendering with Markdown and syntax highlighting support",
+    "Built-in theming system with light/dark themes and runtime switching",
+    "Animation system with property transitions and multiple easing functions",
+    "JSX reconciler with signal-driven reactivity for declarative UIs",
+    "Keyboard and mouse event handling with focus management",
+    "Accessibility foundation with ARIA-like roles and labels",
+    "Incremental rendering with dirty-flag diffing for optimal performance"
+  ],
+  "publicApiSurface": [
+    "Kraken.init() / Kraken.shutdown()",
+    "Widget base class with layout and styling methods",
+    "Box - Container widget with flexbox layout",
+    "Text - Content display with markdown and syntax highlighting",
+    "Input - Single-line text input with password masking",
+    "TextArea - Multi-line text editing",
+    "Select - Option list with keyboard navigation",
+    "ScrollBox - Scrollable container",
+    "Theme.create() / Theme.DARK / Theme.LIGHT",
+    "render() / mount() / unmount() - JSX reconciler",
+    "signal() / computed() / effect() - Reactive primitives",
+    "createLoop() - Animation-aware event loop",
+    "animate() / cancelAnimation() - Animation API",
+    "EventType / KeyCode / Modifier constants",
+    "AnimProp / Easing animation constants",
+    "AccessibilityRole constants"
+  ]
+}
