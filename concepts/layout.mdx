@@ -1,0 +1,520 @@
+---
+title: "Layout"
+description: "Flexbox layout system powered by Taffy"
+---
+
+## Overview
+
+Kraken TUI uses a **Flexbox layout engine** (powered by [Taffy](https://github.com/DioxusLabs/taffy)) to position and size widgets. Layout is computed entirely in the Native Core for maximum performance.
+
+<Info>
+If you've used CSS Flexbox, Kraken TUI's layout system will feel familiar. Most properties map 1:1 to CSS Flexbox.
+</Info>
+
+## Layout Flow
+
+Layout computation happens automatically during the render pipeline:
+
+```typescript
+app.render();
+// 1. Animation advancement
+// 2. Layout resolution (Flexbox constraints)
+// 3. Dirty-flag diffing
+// 4. Terminal I/O
+```
+
+**Key Characteristics:**
+- Layout is **declarative** — you specify constraints, not positions
+- Computed only when dirty flags indicate changes
+- Terminal resize triggers full re-layout
+
+## Dimensions
+
+### Width and Height
+
+Widgets can be sized using three unit types:
+
+```typescript
+// Auto (default) — size based on content
+widget.setWidth("auto");
+
+// Fixed (cells) — exact terminal cell count
+widget.setWidth(50);
+widget.setHeight(20);
+
+// Percentage — relative to parent
+widget.setWidth("100%");
+widget.setHeight("50%");
+```
+
+**Unit Encoding:**
+- `"auto"` → `(0, 0)` — size to content
+- `50` → `(50, 1)` — 50 cells (fixed)
+- `"100%"` → `(100, 2)` — 100% of parent
+
+### Responsive Sizing
+
+```typescript
+const root = new Box({
+  width: "100%",  // Fill terminal width
+  height: "100%", // Fill terminal height
+});
+
+const sidebar = new Box({
+  width: 30,      // Fixed 30 cells
+  height: "100%", // Fill parent height
+});
+
+const main = new Box({
+  width: "100%",  // Fill remaining space
+  height: "100%",
+});
+```
+
+## Flex Direction
+
+Controls whether children are laid out in rows or columns:
+
+```typescript
+const row = new Box({
+  flexDirection: "row", // Default
+});
+
+const column = new Box({
+  flexDirection: "column",
+});
+```
+
+**Values:**
+- `"row"` — Children placed left-to-right (default)
+- `"column"` — Children placed top-to-bottom
+- `"row-reverse"` — Right-to-left
+- `"column-reverse"` — Bottom-to-top
+
+### Example: Dashboard Layout
+
+```typescript
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column", // Vertical stack
+});
+
+const header = new Text({
+  content: "Dashboard",
+  height: 3,
+});
+
+const content = new Box({
+  width: "100%",
+  flexDirection: "row", // Horizontal split
+});
+
+const sidebar = new Box({ width: 30 });
+const main = new Box({ width: "100%" });
+
+content.append(sidebar);
+content.append(main);
+
+root.append(header);
+root.append(content);
+```
+
+**Result:**
+```
+┌──────────────────────────────────────┐
+│ Dashboard                            │ ← header (3 cells high)
+├──────────┬───────────────────────────┤
+│          │                           │
+│ sidebar  │        main               │ ← content (row)
+│ (30)     │        (100%)             │
+│          │                           │
+└──────────┴───────────────────────────┘
+```
+
+## Spacing
+
+### Padding
+
+Inner spacing between a widget's border and its children:
+
+```typescript
+box.setPadding(1, 2, 1, 2); // top, right, bottom, left
+
+// Or in constructor:
+const box = new Box({
+  padding: 2, // All sides
+});
+```
+
+### Margin
+
+Outer spacing between widgets:
+
+```typescript
+box.setMargin(0, 0, 1, 0); // top, right, bottom, left
+```
+
+### Gap
+
+Spacing between children (like CSS `gap`):
+
+```typescript
+box.setGap(1, 2); // row gap, column gap
+
+// Or in constructor:
+const box = new Box({
+  gap: 1, // Both row and column
+});
+```
+
+**Example: Spaced Column**
+
+```typescript
+const column = new Box({
+  flexDirection: "column",
+  gap: 1, // 1 cell between each child
+});
+
+column.append(new Text({ content: "Item 1" }));
+column.append(new Text({ content: "Item 2" }));
+column.append(new Text({ content: "Item 3" }));
+```
+
+**Result:**
+```
+Item 1
+       ← 1 cell gap
+Item 2
+       ← 1 cell gap
+Item 3
+```
+
+## Alignment
+
+### Justify Content
+
+Aligns children along the **main axis** (direction of `flexDirection`):
+
+```typescript
+const box = new Box({
+  flexDirection: "row",
+  justifyContent: "center",
+});
+```
+
+**Values:**
+- `"start"` / `"flex-start"` — Align to start (default)
+- `"end"` / `"flex-end"` — Align to end
+- `"center"` — Center
+- `"space-between"` — Even spacing, no edge gaps
+- `"space-around"` — Even spacing, half-size edge gaps
+- `"space-evenly"` — Even spacing, equal edge gaps
+
+**Example: Centered Row**
+
+```typescript
+const row = new Box({
+  width: "100%",
+  flexDirection: "row",
+  justifyContent: "center",
+});
+
+row.append(new Text({ content: "Centered" }));
+```
+
+### Align Items
+
+Aligns children along the **cross axis** (perpendicular to `flexDirection`):
+
+```typescript
+const box = new Box({
+  flexDirection: "row",
+  alignItems: "center",
+});
+```
+
+**Values:**
+- `"stretch"` — Stretch to fill cross axis (default)
+- `"start"` / `"flex-start"` — Align to start
+- `"end"` / `"flex-end"` — Align to end
+- `"center"` — Center
+- `"baseline"` — Align text baselines
+
+## Layout Examples
+
+### Horizontal Split (Two Columns)
+
+```typescript
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "row",
+  gap: 2,
+});
+
+const left = new Box({
+  width: "50%",
+  border: "rounded",
+});
+
+const right = new Box({
+  width: "50%",
+  border: "rounded",
+});
+
+container.append(left);
+container.append(right);
+```
+
+### Vertical Stack with Header/Footer
+
+```typescript
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+});
+
+const header = new Box({
+  width: "100%",
+  height: 3,
+  border: "single",
+});
+
+const content = new Box({
+  width: "100%",
+  height: "100%", // Fills remaining space
+  border: "single",
+});
+
+const footer = new Box({
+  width: "100%",
+  height: 1,
+});
+
+root.append(header);
+root.append(content);
+root.append(footer);
+```
+
+### Centered Card
+
+```typescript
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  justifyContent: "center",
+  alignItems: "center",
+});
+
+const card = new Box({
+  width: 50,
+  height: 20,
+  border: "rounded",
+  padding: 2,
+});
+
+container.append(card);
+```
+
+### Grid-Like Layout (3 Columns)
+
+```typescript
+const grid = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 1,
+});
+
+for (let i = 0; i < 3; i++) {
+  const col = new Box({
+    width: "33%",
+    border: "single",
+    padding: 1,
+  });
+  grid.append(col);
+}
+```
+
+## Hit-Testing and Click Events
+
+Layout geometry is used for **hit-testing** during mouse events:
+
+1. Mouse click at `(x, y)` captured by terminal
+2. Event module queries Layout module for computed rectangles
+3. Back-to-front traversal finds deepest widget containing `(x, y)`
+4. Click event routed to that widget
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "mouse" && event.button === 0) {
+    // event.target contains handle of clicked widget
+    // event.x, event.y contain click coordinates
+  }
+}
+```
+
+<Note>
+**Back-to-front** traversal ensures the visually topmost widget receives the event when widgets overlap.
+</Note>
+
+## Layout Performance
+
+### Dirty-Flag Optimization
+
+Only changed subtrees recompute layout:
+
+```typescript
+// Efficient: Only text widget's subtree re-laid out
+text.setWidth(60);
+app.render();
+```
+
+### Layout Complexity
+
+- **Typical:** O(n) for n widgets
+- **Worst-case:** O(n²) for deeply nested percentage-based sizing with min/max bounds
+
+**Mitigation:**
+- Taffy caches computed results
+- Dirty flags bound recomputation to changed subtrees
+
+### Avoiding Layout Thrash
+
+Batch property changes before rendering:
+
+```typescript
+// Good: Single render pass
+box.setWidth(100);
+box.setHeight(50);
+box.setPadding(2, 2, 2, 2);
+app.render();
+
+// Avoid: Multiple render calls
+box.setWidth(100);
+app.render();
+box.setHeight(50);
+app.render();
+```
+
+## Terminal Resize Handling
+
+When the terminal resizes:
+
+1. Resize event captured and buffered
+2. Current render pass completes with old dimensions
+3. Next `render()` recomputes layout with new surface size
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "resize") {
+    console.log(`New size: ${event.width}x${event.height}`);
+    // No manual action needed — next render() uses new size
+  }
+}
+```
+
+## Layout Debugging
+
+Enable debug mode to log layout computation:
+
+```typescript
+app.setDebug(true);
+app.render();
+// Logs layout recomputation paths to stderr
+```
+
+**Performance Counters:**
+
+```typescript
+const layoutDuration = app.getPerfCounter(0); // microseconds
+const nodeCount = app.getNodeCount();
+```
+
+## Common Layout Patterns
+
+### Dashboard with Sidebar
+
+```typescript
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+});
+
+const header = new Text({ content: "Dashboard", height: 3 });
+
+const body = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 2,
+});
+
+const sidebar = new Box({ width: 25, border: "rounded" });
+const main = new Box({ width: "100%", border: "rounded" });
+
+body.append(sidebar);
+body.append(main);
+
+root.append(header);
+root.append(body);
+```
+
+### Form Layout
+
+```typescript
+const form = new Box({
+  flexDirection: "column",
+  gap: 1,
+  padding: 2,
+});
+
+function addRow(label: string, input: Input) {
+  const row = new Box({ flexDirection: "row", gap: 2 });
+  const labelWidget = new Text({ content: label, width: 15 });
+  row.append(labelWidget);
+  row.append(input);
+  form.append(row);
+}
+
+addRow("Name:", new Input({ width: 30 }));
+addRow("Email:", new Input({ width: 30 }));
+```
+
+### Card Grid
+
+```typescript
+const grid = new Box({
+  flexDirection: "column",
+  gap: 1,
+});
+
+for (let row = 0; row < 3; row++) {
+  const rowBox = new Box({ flexDirection: "row", gap: 1 });
+  for (let col = 0; col < 4; col++) {
+    const card = new Box({
+      width: 20,
+      height: 8,
+      border: "rounded",
+      padding: 1,
+    });
+    rowBox.append(card);
+  }
+  grid.append(rowBox);
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Widgets" icon="grid" href="/concepts/widgets">
+    Explore widget types and composition
+  </Card>
+  <Card title="Styling" icon="palette" href="/concepts/styling">
+    Learn about colors and visual styling
+  </Card>
+  <Card title="Events" icon="bolt" href="/concepts/events">
+    Handle user interactions
+  </Card>
+</CardGroup>

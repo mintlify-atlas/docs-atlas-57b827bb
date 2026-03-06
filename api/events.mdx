@@ -1,0 +1,578 @@
+---
+title: Events
+description: Event types, constants, and handling patterns for user input and system events
+---
+
+Kraken TUI uses a buffer-poll event delivery model. Events are read from the terminal, buffered, and then drained by the application.
+
+## Event Flow
+
+1. Call `app.readInput(timeoutMs)` to read terminal input and buffer events
+2. Call `app.drainEvents()` to retrieve all buffered events
+3. Process each event in your application logic
+4. Call `app.render()` to update the display
+
+**Example:**
+```typescript
+import { Kraken, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+let running = true;
+
+while (running) {
+  // Read input with 16ms timeout (~60fps)
+  app.readInput(16);
+
+  // Process all buffered events
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+    }
+  }
+
+  app.render();
+}
+
+app.shutdown();
+```
+
+## KrakenEvent Interface
+
+All events implement the `KrakenEvent` interface:
+
+```typescript
+interface KrakenEvent {
+  type: "key" | "mouse" | "resize" | "focus" | "change" | "submit" | "accessibility";
+  target: number;        // Widget handle that received the event
+  
+  // Key event fields
+  keyCode?: number;
+  modifiers?: number;
+  codepoint?: number;
+  
+  // Mouse event fields
+  x?: number;
+  y?: number;
+  button?: number;
+  
+  // Resize event fields
+  width?: number;
+  height?: number;
+  
+  // Focus change event fields
+  fromHandle?: number;
+  toHandle?: number;
+  
+  // Change event fields
+  selectedIndex?: number;
+  
+  // Accessibility event fields
+  roleCode?: number;
+}
+```
+
+## Event Types
+
+### Key Events
+
+Fired when a key is pressed.
+
+**Type:** `"key"`
+
+**Fields:**
+- `target` — Widget handle that has focus (0 if no focus)
+- `keyCode` — Key code (see KeyCode constants)
+- `modifiers` — Modifier flags (see Modifier constants)
+- `codepoint` — Unicode codepoint for character keys
+
+**Example:**
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "key") {
+    if (event.keyCode === KeyCode.Enter) {
+      console.log("Enter pressed");
+    }
+    if (event.keyCode === KeyCode.Escape) {
+      console.log("Escape pressed");
+    }
+    if (event.modifiers & Modifier.Ctrl) {
+      console.log("Ctrl held");
+    }
+    if (event.codepoint) {
+      const char = String.fromCodePoint(event.codepoint);
+      console.log(`Character: ${char}`);
+    }
+  }
+}
+```
+
+### Mouse Events
+
+Fired for mouse interactions (clicks, drags, wheel).
+
+**Type:** `"mouse"`
+
+**Fields:**
+- `target` — Widget handle under the mouse
+- `x` — Mouse X coordinate (in cells)
+- `y` — Mouse Y coordinate (in cells)
+- `button` — Mouse button code
+- `modifiers` — Modifier flags
+
+**Example:**
+```typescript
+if (event.type === "mouse") {
+  console.log(`Mouse at (${event.x}, ${event.y})`);
+  if (event.button === 1) {
+    console.log("Left click");
+  }
+}
+```
+
+### Resize Events
+
+Fired when the terminal is resized.
+
+**Type:** `"resize"`
+
+**Fields:**
+- `target` — Always 0 (global event)
+- `width` — New terminal width in cells
+- `height` — New terminal height in cells
+
+**Example:**
+```typescript
+if (event.type === "resize") {
+  console.log(`Terminal resized to ${event.width}x${event.height}`);
+  // Optionally adjust your layout
+}
+```
+
+### Focus Change Events
+
+Fired when focus moves between widgets.
+
+**Type:** `"focus"`
+
+**Fields:**
+- `target` — New focused widget handle
+- `fromHandle` — Previously focused widget handle (0 if none)
+- `toHandle` — Newly focused widget handle (0 if none)
+
+**Example:**
+```typescript
+if (event.type === "focus") {
+  console.log(`Focus changed from ${event.fromHandle} to ${event.toHandle}`);
+  if (event.toHandle === inputWidget.handle) {
+    console.log("Input widget gained focus");
+  }
+}
+```
+
+### Change Events
+
+Fired when a widget's value changes (e.g., Select option changed).
+
+**Type:** `"change"`
+
+**Fields:**
+- `target` — Widget handle that changed
+- `selectedIndex` — New selected index (for Select widgets)
+
+**Example:**
+```typescript
+if (event.type === "change" && event.target === selectWidget.handle) {
+  console.log(`Selected option ${event.selectedIndex}`);
+  const option = selectWidget.getOption(event.selectedIndex!);
+  console.log(`Option text: ${option}`);
+}
+```
+
+### Submit Events
+
+Fired when a widget is submitted (e.g., Enter pressed in Input).
+
+**Type:** `"submit"`
+
+**Fields:**
+- `target` — Widget handle that was submitted
+
+**Example:**
+```typescript
+if (event.type === "submit" && event.target === inputWidget.handle) {
+  const value = inputWidget.getValue();
+  console.log(`Form submitted with value: ${value}`);
+}
+```
+
+### Accessibility Events
+
+Fired for accessibility-related interactions (screen reader announcements, etc.).
+
+**Type:** `"accessibility"`
+
+**Fields:**
+- `target` — Widget handle
+- `roleCode` — Accessibility role code
+
+**Example:**
+```typescript
+if (event.type === "accessibility") {
+  console.log(`Accessibility event for widget ${event.target}`);
+  console.log(`Role code: ${event.roleCode}`);
+}
+```
+
+## Event Constants
+
+### EventType
+
+Event type constants:
+
+```typescript
+const EventType = {
+  None: 0,
+  Key: 1,
+  Mouse: 2,
+  Resize: 3,
+  FocusChange: 4,
+  Change: 5,
+  Submit: 6,
+  Accessibility: 7,
+} as const;
+```
+
+### KeyCode
+
+Key code constants for special keys:
+
+```typescript
+const KeyCode = {
+  Backspace: 0x0100,
+  Enter: 0x0101,
+  Left: 0x0102,
+  Right: 0x0103,
+  Up: 0x0104,
+  Down: 0x0105,
+  Home: 0x0106,
+  End: 0x0107,
+  PageUp: 0x0108,
+  PageDown: 0x0109,
+  Tab: 0x010a,
+  BackTab: 0x010b,
+  Delete: 0x010c,
+  Insert: 0x010d,
+  Escape: 0x010e,
+  F1: 0x0110,
+  // ... more function keys
+} as const;
+```
+
+**Example:**
+```typescript
+import { KeyCode } from "kraken-tui";
+
+if (event.keyCode === KeyCode.Escape) {
+  app.stop();
+}
+if (event.keyCode === KeyCode.Enter) {
+  submitForm();
+}
+if (event.keyCode === KeyCode.Up) {
+  navigateUp();
+}
+```
+
+### Modifier
+
+Modifier flag constants (bitfield):
+
+```typescript
+const Modifier = {
+  Shift: 0x01,
+  Ctrl: 0x02,
+  Alt: 0x04,
+  Super: 0x08,
+} as const;
+```
+
+**Example:**
+```typescript
+import { Modifier } from "kraken-tui";
+
+if (event.modifiers & Modifier.Ctrl) {
+  console.log("Ctrl is held");
+}
+if ((event.modifiers & Modifier.Ctrl) && (event.modifiers & Modifier.Shift)) {
+  console.log("Ctrl+Shift is held");
+}
+if (event.modifiers === 0) {
+  console.log("No modifiers");
+}
+```
+
+## Event Handling Patterns
+
+### Basic Event Loop
+
+```typescript
+import { Kraken, Box, Text, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+app.setRoot(root);
+
+let running = true;
+
+while (running) {
+  app.readInput(16);
+
+  for (const event of app.drainEvents()) {
+    if (event.type === "key") {
+      if (event.keyCode === KeyCode.Escape) {
+        running = false;
+      } else if (event.keyCode === KeyCode.Enter) {
+        console.log("Enter pressed");
+      }
+    }
+  }
+
+  if (!running) break;
+  app.render();
+}
+
+app.shutdown();
+```
+
+### Async Event Loop
+
+```typescript
+import { Kraken, createLoop, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+app.setRoot(root);
+
+const loop = createLoop({
+  app,
+  onEvent(event) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+    }
+  },
+  onTick() {
+    // Called before each render
+    // Update animations, state, etc.
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+### Widget-Specific Event Handling
+
+```typescript
+import { Kraken, Box, Input, Select, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+
+const input = new Input({ width: 30, height: 3 });
+input.setFocusable(true);
+
+const select = new Select({
+  options: ["Option 1", "Option 2", "Option 3"],
+  width: 30,
+  height: 5
+});
+select.setFocusable(true);
+
+root.append(input);
+root.append(select);
+app.setRoot(root);
+
+input.focus();
+
+let running = true;
+
+while (running) {
+  app.readInput(16);
+
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+    }
+
+    if (event.type === "submit") {
+      if (event.target === input.handle) {
+        const value = input.getValue();
+        console.log(`Input submitted: ${value}`);
+      } else if (event.target === select.handle) {
+        const index = select.getSelected();
+        const option = select.getOption(index);
+        console.log(`Select submitted: ${option}`);
+      }
+    }
+
+    if (event.type === "change" && event.target === select.handle) {
+      const option = select.getOption(event.selectedIndex!);
+      console.log(`Selection changed to: ${option}`);
+    }
+  }
+
+  if (!running) break;
+  app.render();
+}
+
+app.shutdown();
+```
+
+### JSX Event Handlers
+
+When using the JSX API, you can use event handler props:
+
+```tsx
+import { render, signal, KeyCode } from "kraken-tui";
+import { jsx } from "kraken-tui/jsx-runtime";
+
+const inputValue = signal("");
+
+const tree = jsx("Box", {
+  width: "100%",
+  height: "100%",
+  children: [
+    jsx("Input", {
+      width: 30,
+      focusable: true,
+      onSubmit: (event) => {
+        console.log(`Submitted: ${inputValue.value}`);
+      },
+    }),
+    jsx("Select", {
+      options: ["A", "B", "C"],
+      focusable: true,
+      onChange: (event) => {
+        console.log(`Selected: ${event.selectedIndex}`);
+      },
+      onSubmit: (event) => {
+        console.log(`Confirmed selection`);
+      },
+    }),
+  ],
+});
+
+const app = Kraken.init();
+render(tree, app);
+```
+
+## Complete Example: Event Handling
+
+```typescript
+import {
+  Kraken,
+  Box,
+  Text,
+  Input,
+  Select,
+  KeyCode,
+  Modifier,
+  type KrakenEvent,
+} from "kraken-tui";
+
+const app = Kraken.init();
+
+// Build UI
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+const status = new Text({ content: "Press keys to see events..." });
+status.setWidth("100%");
+
+const input = new Input({ width: 40, height: 3, border: "rounded" });
+input.setFocusable(true);
+
+const select = new Select({
+  options: ["Red", "Green", "Blue"],
+  width: 20,
+  height: 5,
+  border: "rounded",
+});
+select.setFocusable(true);
+
+root.append(status);
+root.append(input);
+root.append(select);
+app.setRoot(root);
+input.focus();
+
+// Event loop
+let running = true;
+
+while (running) {
+  app.readInput(16);
+
+  for (const event of app.drainEvents()) {
+    // Quit on Escape
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+
+    // Ctrl+Q to quit
+    if (
+      event.type === "key" &&
+      event.keyCode === 113 && // 'q'
+      event.modifiers & Modifier.Ctrl
+    ) {
+      running = false;
+      break;
+    }
+
+    // Input submission
+    if (event.type === "submit" && event.target === input.handle) {
+      const value = input.getValue();
+      status.setContent(`Input submitted: "${value}"`);
+    }
+
+    // Select change (live preview)
+    if (event.type === "change" && event.target === select.handle) {
+      const option = select.getOption(event.selectedIndex!);
+      status.setContent(`Hovering: ${option}`);
+    }
+
+    // Select submission
+    if (event.type === "submit" && event.target === select.handle) {
+      const index = select.getSelected();
+      const option = select.getOption(index);
+      status.setContent(`Selected: ${option}`);
+      
+      // Apply color based on selection
+      if (option === "Red") root.setBackground("#ff0000");
+      if (option === "Green") root.setBackground("#00ff00");
+      if (option === "Blue") root.setBackground("#0000ff");
+    }
+
+    // Focus changes
+    if (event.type === "focus") {
+      const widget = event.toHandle === input.handle ? "Input" : "Select";
+      status.setContent(`Focus: ${widget}`);
+    }
+
+    // Terminal resize
+    if (event.type === "resize") {
+      status.setContent(`Resized to ${event.width}x${event.height}`);
+    }
+  }
+
+  if (!running) break;
+  app.render();
+}
+
+app.shutdown();
+```

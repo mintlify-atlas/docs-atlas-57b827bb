@@ -1,0 +1,177 @@
+---
+title: "Installation"
+description: "Install Kraken TUI and set up your development environment"
+---
+
+<Warning>
+**EXPERIMENTAL - NOT PRODUCTION READY**
+
+Kraken TUI is pre-GA and not production-ready yet. v2 is in progress with native state hardening, tree operations, feature expansion, and JSX reconciler implemented.
+</Warning>
+
+## Prerequisites
+
+Before installing Kraken TUI, ensure you have the following tools installed:
+
+<Steps>
+  <Step title="Install Bun">
+    Kraken TUI requires [Bun](https://bun.sh) as the JavaScript runtime. Install it using:
+
+    ```bash
+    curl -fsSL https://bun.sh/install | bash
+    ```
+  </Step>
+
+  <Step title="Install Rust and Cargo">
+    The native core is written in Rust. Install the Rust toolchain from [rustup.rs](https://rustup.rs):
+
+    ```bash
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+    ```
+
+    Verify installation:
+
+    ```bash
+    cargo --version
+    rustc --version
+    ```
+  </Step>
+</Steps>
+
+## Installation
+
+<Steps>
+  <Step title="Add the package">
+    Install Kraken TUI using your preferred package manager:
+
+    <CodeGroup>
+    ```bash bun
+    bun add kraken-tui
+    ```
+
+    ```bash npm
+    npm install kraken-tui
+    ```
+
+    ```bash pnpm
+    pnpm add kraken-tui
+    ```
+    </CodeGroup>
+
+    <Note>
+    The package includes TypeScript bindings. The native Rust core needs to be built separately (next step).
+    </Note>
+  </Step>
+
+  <Step title="Build the native core">
+    The Rust native core must be built before using the TypeScript API:
+
+    ```bash
+    cargo build --manifest-path native/Cargo.toml --release
+    ```
+
+    This compiles the native library (`libkraken_tui.so` on Linux, `.dylib` on macOS, `.dll` on Windows) that powers the terminal UI engine.
+
+    <Tip>
+    The release build is required for optimal performance. Debug builds are available but significantly slower.
+    </Tip>
+  </Step>
+
+  <Step title="Verify installation">
+    Confirm everything is working by running the built-in tests:
+
+    ```bash
+    # Run FFI integration tests
+    bun test ts/test-ffi.test.ts
+
+    # Run JSX reconciler tests
+    bun test ts/test-jsx.test.ts
+    ```
+
+    All tests should pass. If you see errors, ensure the native core was built successfully.
+  </Step>
+</Steps>
+
+## Development Environment Setup
+
+### TypeScript Configuration
+
+For JSX support (optional, v2 feature), configure your `tsconfig.json`:
+
+```json tsconfig.json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "kraken-tui",
+    "strict": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "esnext"
+  }
+}
+```
+
+### Package Exports
+
+Kraken TUI provides multiple entry points:
+
+```typescript
+// Main imperative API
+import { Kraken, Box, Text, Input } from "kraken-tui";
+
+// JSX runtime (v2)
+import { render, signal } from "kraken-tui";
+
+// Effect integration (optional)
+import { ... } from "kraken-tui/effect";
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Native build fails with linker errors">
+    Ensure you have the required system dependencies installed:
+
+    **Linux (Ubuntu/Debian):**
+    ```bash
+    sudo apt-get install build-essential pkg-config
+    ```
+
+    **macOS:**
+    ```bash
+    xcode-select --install
+    ```
+  </Accordion>
+
+  <Accordion title="FFI tests fail with 'library not found'">
+    Make sure you built the release version of the native core:
+
+    ```bash
+    cargo build --manifest-path native/Cargo.toml --release
+    ```
+
+    The TypeScript layer expects the library in `native/target/release/`.
+  </Accordion>
+
+  <Accordion title="TypeScript errors with JSX">
+    Verify your `tsconfig.json` has the correct JSX configuration:
+
+    ```json
+    {
+      "jsx": "react-jsx",
+      "jsxImportSource": "kraken-tui"
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build your first terminal UI in 5 minutes
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/concepts">
+    Learn about widgets, layout, and the rendering engine
+  </Card>
+</CardGroup>

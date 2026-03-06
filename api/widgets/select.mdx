@@ -1,0 +1,406 @@
+---
+title: "Select"
+description: "Option list selector with keyboard navigation and CRUD operations"
+---
+
+# Select
+
+The `Select` widget provides an option list selector with keyboard navigation (arrow keys), selection management, and CRUD operations for options. It's ideal for dropdowns, menus, and choice lists.
+
+## Constructor
+
+```typescript
+import { Select } from "kraken-tui";
+
+const select = new Select(options);
+```
+
+### Options
+
+<ParamField path="options" type="string[]" optional>
+  Array of option strings to populate the list. Can be added later via `addOption()`.
+</ParamField>
+
+<ParamField path="width" type="string | number" optional>
+  Width of the select widget.
+</ParamField>
+
+<ParamField path="height" type="string | number" optional>
+  Height of the select widget. Determines how many options are visible.
+</ParamField>
+
+<ParamField path="fg" type="string | number" optional>
+  Foreground (text) color.
+</ParamField>
+
+<ParamField path="bg" type="string | number" optional>
+  Background color.
+</ParamField>
+
+<ParamField path="border" type="string" optional>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`.
+</ParamField>
+
+## Methods
+
+### Option Management
+
+<ResponseField name="addOption" type="(text: string) => void">
+  Add an option to the end of the list.
+
+  ```typescript
+  select.addOption("New Option");
+  ```
+</ResponseField>
+
+<ResponseField name="removeOption" type="(index: number) => void">
+  Remove an option by index (0-based).
+
+  ```typescript
+  select.removeOption(2); // Remove the third option
+  ```
+</ResponseField>
+
+<ResponseField name="clearOptions" type="() => void">
+  Remove all options from the list.
+
+  ```typescript
+  select.clearOptions();
+  ```
+</ResponseField>
+
+<ResponseField name="getOptionCount" type="() => number">
+  Get the total number of options.
+
+  ```typescript
+  const count = select.getOptionCount();
+  console.log(`${count} options available`);
+  ```
+</ResponseField>
+
+<ResponseField name="getOption" type="(index: number) => string">
+  Get the text of an option by index.
+
+  ```typescript
+  const text = select.getOption(0); // Get first option
+  ```
+</ResponseField>
+
+### Selection Management
+
+<ResponseField name="setSelected" type="(index: number) => void">
+  Programmatically select an option by index.
+
+  ```typescript
+  select.setSelected(0); // Select first option
+  ```
+</ResponseField>
+
+<ResponseField name="getSelected" type="() => number">
+  Get the index of the currently selected option. Returns `-1` if no selection.
+
+  ```typescript
+  const index = select.getSelected();
+  if (index >= 0) {
+    const text = select.getOption(index);
+    console.log("Selected:", text);
+  }
+  ```
+</ResponseField>
+
+### Inherited Methods
+
+Select inherits all methods from the [Widget](/api/widget) base class, including:
+
+- `setFocusable(focusable)` — Make the select focusable
+- `focus()` — Programmatically focus the select
+- `setVisible(visible)` — Show or hide the select
+- `destroy()` — Destroy this widget
+
+See the [Widget API documentation](/api/widget) for the complete list.
+
+## Events
+
+Select widgets emit the following events:
+
+### `change`
+
+Fired when the selected option changes (via arrow key navigation or programmatic selection).
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === select.handle) {
+    const index = event.selectedIndex;
+    const option = select.getOption(index);
+    console.log("Selection changed:", option);
+  }
+}
+```
+
+The event includes a `selectedIndex` property with the new selection index.
+
+### `submit`
+
+Fired when the user presses Enter on the selected option.
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === select.handle) {
+    const index = select.getSelected();
+    const option = select.getOption(index);
+    console.log("Submitted:", option);
+  }
+}
+```
+
+## Usage Examples
+
+### Basic Select
+
+```typescript
+const select = new Select({
+  options: ["Option 1", "Option 2", "Option 3"],
+  width: 25,
+  height: 7,
+  border: "rounded",
+  fg: "white"
+});
+select.setFocusable(true);
+select.setSelected(0); // Select first option by default
+```
+
+### Theme Selector (from Demo)
+
+```typescript
+const select = new Select({
+  options: ["Dark Mode", "Light Mode", "Solarized", "Nord", "Dracula"],
+  width: 25,
+  height: 7,
+  border: "rounded",
+  fg: "white",
+});
+select.setFocusable(true);
+
+// Apply theme on change
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === select.handle) {
+    const option = select.getOption(event.selectedIndex);
+    applyTheme(option);
+    statusBar.setContent(`Theme: ${option}`);
+  }
+
+  if (event.type === "submit" && event.target === select.handle) {
+    const idx = select.getSelected();
+    const option = select.getOption(idx);
+    statusBar.setContent(`Applied theme: ${option}`);
+  }
+}
+```
+
+### Dynamic Options
+
+```typescript
+const select = new Select({
+  width: 30,
+  height: 10,
+  border: "single"
+});
+select.setFocusable(true);
+
+// Add options dynamically
+const fruits = ["Apple", "Banana", "Cherry", "Date", "Elderberry"];
+for (const fruit of fruits) {
+  select.addOption(fruit);
+}
+
+// Later, add more options
+select.addOption("Fig");
+select.addOption("Grape");
+```
+
+### Removing Options
+
+```typescript
+const select = new Select({
+  options: ["Item 1", "Item 2", "Item 3", "Item 4"],
+  width: 20,
+  height: 6,
+  border: "single"
+});
+
+// Remove an option by index
+select.removeOption(1); // Removes "Item 2"
+
+// Clear all options and rebuild
+select.clearOptions();
+for (const item of newItems) {
+  select.addOption(item);
+}
+```
+
+## JSX Usage
+
+```tsx
+import { render } from "kraken-tui";
+import { jsx } from "kraken-tui/jsx-runtime";
+
+let selectWidget: Widget | null = null;
+
+const tree = jsx("Select", {
+  options: ["Dark Mode", "Light Mode", "Solarized", "Nord", "Dracula"],
+  width: 25,
+  height: 7,
+  border: "rounded",
+  fg: "#cdd6f4",
+  bg: "#1e1e2e",
+  focusable: true,
+  ref: (widget) => {
+    selectWidget = widget;
+  }
+});
+
+const root = render(tree, app);
+```
+
+## Common Patterns
+
+### Menu Component
+
+```typescript
+function createMenu(title: string, items: string[]) {
+  const container = new Box({
+    flexDirection: "column",
+    gap: 1,
+    border: "rounded",
+    padding: 1
+  });
+
+  const titleText = new Text({
+    content: title,
+    bold: true,
+    fg: "cyan"
+  });
+
+  const select = new Select({
+    options: items,
+    width: 30,
+    height: Math.min(items.length + 2, 10),
+    border: "single"
+  });
+  select.setFocusable(true);
+
+  container.append(titleText);
+  container.append(select);
+
+  return { container, select };
+}
+
+const { container, select } = createMenu(
+  "Main Menu",
+  ["New File", "Open File", "Save", "Exit"]
+);
+```
+
+### Settings Panel
+
+```typescript
+const settings = new Box({
+  flexDirection: "column",
+  gap: 2,
+  padding: 2
+});
+
+const themeLabel = new Text({ content: "Theme:", bold: true });
+const themeSelect = new Select({
+  options: ["Dark", "Light", "Auto"],
+  width: 20,
+  height: 5
+});
+themeSelect.setFocusable(true);
+
+const languageLabel = new Text({ content: "Language:", bold: true });
+const languageSelect = new Select({
+  options: ["English", "Spanish", "French", "German"],
+  width: 20,
+  height: 6
+});
+languageSelect.setFocusable(true);
+
+settings.append(themeLabel);
+settings.append(themeSelect);
+settings.append(languageLabel);
+settings.append(languageSelect);
+```
+
+### Filtered List
+
+```typescript
+const allOptions = [
+  "Apple", "Apricot", "Banana", "Blueberry",
+  "Cherry", "Date", "Fig", "Grape"
+];
+
+const filterInput = new Input({ width: 30, height: 3 });
+filterInput.setFocusable(true);
+
+const select = new Select({ width: 30, height: 10 });
+select.setFocusable(true);
+
+// Initial population
+for (const opt of allOptions) {
+  select.addOption(opt);
+}
+
+// Filter on input change
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === filterInput.handle) {
+    const query = filterInput.getValue().toLowerCase();
+    select.clearOptions();
+    
+    const filtered = allOptions.filter(opt =>
+      opt.toLowerCase().includes(query)
+    );
+    
+    for (const opt of filtered) {
+      select.addOption(opt);
+    }
+  }
+}
+```
+
+## Best Practices
+
+- Always call `setFocusable(true)` to enable keyboard navigation
+- Set `height` based on the number of visible options you want
+- Use `setSelected(0)` to pre-select the first option by default
+- Handle both `change` (live preview) and `submit` (confirmation) events
+- Keep option text concise for better display
+- Use `getOption()` with the event's `selectedIndex` for real-time updates
+- Update options dynamically with `clearOptions()` + `addOption()`
+- Provide visual feedback (colors, borders) for focus state
+
+## Keyboard Controls
+
+When focused, Select supports:
+
+- **Up/Down arrows** — Navigate between options
+- **Enter** — Submit the selected option (emits `submit` event)
+- **Home** — Jump to first option
+- **End** — Jump to last option
+- **Tab** — Move to next focusable widget
+
+## Accessibility
+
+The Select widget automatically:
+
+- Highlights the currently selected option
+- Scrolls the list to keep the selected option visible
+- Supports keyboard-only navigation
+- Emits `change` events for screen reader integration
+
+## See Also
+
+- [Input](/api/widgets/input) — Single-line text input
+- [Widget Base Class](/api/widget) — Inherited methods and properties
+- [Events Guide](/concepts/events) — Event handling patterns
+- [Focus Management](/api/widget#focus) — Controlling focus

@@ -1,0 +1,547 @@
+---
+title: Animations
+description: Add smooth transitions and effects with property animations
+---
+
+Kraken TUI's animation system provides smooth, frame-rate-independent property transitions powered by delta-time advancement in the Rust engine. Animations interpolate between current and target values using configurable easing functions.
+
+## Animation Properties
+
+Kraken supports animation of the following properties:
+
+- **opacity** — Fade in/out (0.0 to 1.0)
+- **fgColor** — Text color transitions
+- **bgColor** — Background color transitions
+- **borderColor** — Border color transitions
+- **positionX** — Horizontal position (pixels)
+- **positionY** — Vertical position (pixels)
+
+<Note>
+Animations are timed property transitions. They don't change layout constraints, only visual appearance and position offsets.
+</Note>
+
+## Basic Animation
+
+Use the `animate()` method on any widget:
+
+```typescript
+import { Box } from "kraken-tui";
+
+const box = new Box({ width: 50, height: 10 });
+box.setOpacity(0);
+
+// Fade in over 500ms
+const animHandle = box.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 500,  // milliseconds
+  easing: "easeInOut",
+});
+```
+
+### Animation Options
+
+```typescript
+widget.animate({
+  property: "opacity" | "fgColor" | "bgColor" | "borderColor" | "positionX" | "positionY",
+  target: number | string,  // number for opacity/position, string for colors
+  duration: number,         // milliseconds
+  easing?: "linear" | "easeIn" | "easeOut" | "easeInOut" | "cubicIn" | "cubicOut" | "elastic" | "bounce",
+  loop?: boolean,           // oscillate indefinitely
+});
+```
+
+## Easing Functions
+
+Easing controls the acceleration curve of the animation:
+
+<Tabs>
+  <Tab title="linear">
+    Constant speed from start to finish.
+    
+    ```typescript
+    box.animate({
+      property: "opacity",
+      target: 1.0,
+      duration: 300,
+      easing: "linear",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="easeIn">
+    Starts slow, accelerates toward the end.
+    
+    ```typescript
+    box.animate({
+      property: "opacity",
+      target: 1.0,
+      duration: 300,
+      easing: "easeIn",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="easeOut">
+    Starts fast, decelerates toward the end.
+    
+    ```typescript
+    box.animate({
+      property: "opacity",
+      target: 1.0,
+      duration: 300,
+      easing: "easeOut",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="easeInOut">
+    Slow start and end, fast in the middle.
+    
+    ```typescript
+    box.animate({
+      property: "opacity",
+      target: 1.0,
+      duration: 300,
+      easing: "easeInOut",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="cubicIn">
+    Cubic acceleration (stronger than easeIn).
+    
+    ```typescript
+    box.animate({
+      property: "positionY",
+      target: 10,
+      duration: 500,
+      easing: "cubicIn",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="cubicOut">
+    Cubic deceleration (stronger than easeOut).
+    
+    ```typescript
+    box.animate({
+      property: "positionY",
+      target: 10,
+      duration: 500,
+      easing: "cubicOut",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="elastic">
+    Overshoots target with elastic bounce back.
+    
+    ```typescript
+    box.animate({
+      property: "positionX",
+      target: 50,
+      duration: 800,
+      easing: "elastic",
+    });
+    ```
+  </Tab>
+  
+  <Tab title="bounce">
+    Bounces at the end like a ball dropping.
+    
+    ```typescript
+    box.animate({
+      property: "positionY",
+      target: 20,
+      duration: 600,
+      easing: "bounce",
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Color Animations
+
+Animate color properties with smooth transitions:
+
+```typescript
+const text = new Text({ 
+  content: "Hello",
+  fg: "#ff0000",  // Start red
+});
+
+// Transition to blue over 1 second
+text.animate({
+  property: "fgColor",
+  target: "#0000ff",
+  duration: 1000,
+  easing: "easeInOut",
+});
+```
+
+### Multiple Color Animations
+
+```typescript
+const box = new Box({ 
+  width: 50, 
+  height: 10,
+  bg: "#1e1e2e",
+  border: "single",
+});
+
+// Animate background
+box.animate({
+  property: "bgColor",
+  target: "#313244",
+  duration: 500,
+});
+
+// Animate border (different timing)
+box.animate({
+  property: "borderColor",
+  target: "#89b4fa",
+  duration: 800,
+  easing: "easeOut",
+});
+```
+
+## Position Animations
+
+Animate position offsets (relative to layout position):
+
+```typescript
+const box = new Box({ width: 20, height: 5 });
+
+// Slide right 50 pixels
+box.animate({
+  property: "positionX",
+  target: 50,
+  duration: 600,
+  easing: "easeOut",
+});
+
+// Slide down 10 pixels
+box.animate({
+  property: "positionY",
+  target: 10,
+  duration: 400,
+  easing: "easeInOut",
+});
+```
+
+<Tip>
+Position animations offset the widget from its layout-computed position. They don't affect flexbox layout or sibling positioning.
+</Tip>
+
+## Looping Animations
+
+Create oscillating animations with the `loop` option:
+
+```typescript
+const text = new Text({ content: "Loading..." });
+
+// Pulse opacity indefinitely
+text.animate({
+  property: "opacity",
+  target: 0.3,
+  duration: 800,
+  easing: "easeInOut",
+  loop: true,  // Oscillates: 1.0 → 0.3 → 1.0 → 0.3 ...
+});
+```
+
+## Canceling Animations
+
+Stop an animation before it completes:
+
+```typescript
+const animHandle = box.animate({
+  property: "opacity",
+  target: 0,
+  duration: 2000,
+});
+
+// Cancel after 500ms
+setTimeout(() => {
+  box.cancelAnimation(animHandle);
+}, 500);
+```
+
+The property retains its current value when canceled.
+
+## Built-in Animation Helpers
+
+Kraken provides convenience methods for common animations:
+
+### Spinner
+
+Cycles through braille spinner frames:
+
+```typescript
+const spinner = new Text({ content: "⠋" });
+
+const animHandle = spinner.spinner({
+  interval: 80,  // milliseconds per frame
+});
+
+// Stop spinner
+spinner.cancelAnimation(animHandle);
+```
+
+### Progress
+
+Fade from 0 to 1 (one-shot opacity animation):
+
+```typescript
+const box = new Box({ width: 50, height: 5 });
+box.setOpacity(0);
+
+box.progress({
+  duration: 1000,
+  easing: "easeOut",
+});
+```
+
+### Pulse
+
+Oscillate opacity indefinitely:
+
+```typescript
+const indicator = new Box({ width: 3, height: 3 });
+
+const animHandle = indicator.pulse({
+  duration: 1000,
+  easing: "easeInOut",
+});
+```
+
+## Chaining Animations
+
+Sequence animations by starting new ones after previous ones complete:
+
+```typescript
+const box = new Box({ width: 20, height: 5 });
+
+// First: fade in
+box.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 300,
+});
+
+// Then: slide right (start after 300ms)
+setTimeout(() => {
+  box.animate({
+    property: "positionX",
+    target: 50,
+    duration: 500,
+    easing: "easeOut",
+  });
+}, 300);
+
+// Finally: change color (start after 800ms)
+setTimeout(() => {
+  box.animate({
+    property: "bgColor",
+    target: "#89b4fa",
+    duration: 400,
+  });
+}, 800);
+```
+
+<Note>
+Kraken doesn't provide built-in chaining APIs. Use `setTimeout` or promise-based sequencing for now.
+</Note>
+
+## Animation-Aware Event Loop
+
+The `createLoop` utility automatically optimizes rendering:
+
+```typescript
+import { createLoop } from "kraken-tui";
+
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+
+// Start animation
+root.animate({
+  property: "opacity",
+  target: 0.5,
+  duration: 2000,
+});
+
+app.setRoot(root);
+
+const loop = createLoop({
+  app,
+  fps: 60,  // Target frame rate when animating
+});
+
+await loop.start();
+```
+
+`createLoop` runs at ~60fps while animations are active, then blocks on input when idle (saves CPU).
+
+## Complete Animation Example
+
+Here's a card with multiple coordinated animations:
+
+```typescript
+import { Kraken, Box, Text } from "kraken-tui";
+
+const app = Kraken.init();
+
+const card = new Box({
+  width: 40,
+  height: 10,
+  border: "rounded",
+  padding: 1,
+});
+
+card.setOpacity(0);
+card.setBackground("#1e1e2e");
+card.setBorderColor("#6c7086");
+
+const title = new Text({
+  content: "Welcome!",
+  bold: true,
+  fg: "#89b4fa",
+});
+
+const subtitle = new Text({
+  content: "Loading your content...",
+  fg: "#585b70",
+});
+subtitle.setOpacity(0);
+
+card.append(title);
+card.append(subtitle);
+
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  padding: 2,
+});
+root.append(card);
+
+app.setRoot(root);
+
+// Sequence:
+// 1. Card fades in (300ms)
+card.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 300,
+  easing: "easeOut",
+});
+
+// 2. Border glows (starts at 200ms)
+setTimeout(() => {
+  card.animate({
+    property: "borderColor",
+    target: "#89b4fa",
+    duration: 400,
+    easing: "easeInOut",
+  });
+}, 200);
+
+// 3. Subtitle fades in (starts at 500ms)
+setTimeout(() => {
+  subtitle.animate({
+    property: "opacity",
+    target: 1.0,
+    duration: 400,
+    easing: "easeOut",
+  });
+}, 500);
+
+// 4. Pulse subtitle (starts at 1000ms, loops)
+setTimeout(() => {
+  subtitle.pulse({
+    duration: 1500,
+    easing: "easeInOut",
+  });
+}, 1000);
+
+// Run for 5 seconds
+const loop = createLoop({ app });
+setTimeout(() => loop.stop(), 5000);
+await loop.start();
+
+app.shutdown();
+```
+
+## Performance Notes
+
+- Animations run on every `app.render()` call
+- Delta-time advancement ensures frame-rate independence
+- Active animation count is tracked (use `app.getPerfCounter(6)` to read)
+- Animations automatically clean up when complete
+
+<Tip>
+Keep the number of simultaneous animations reasonable. 10-20 concurrent animations should perform well on modern hardware.
+</Tip>
+
+## Animations with JSX
+
+Combine animations with reactive JSX:
+
+```tsx
+import { signal, render, createLoop } from "kraken-tui";
+
+const visible = signal(false);
+
+function FadeBox() {
+  let boxRef: Widget | null = null;
+
+  return (
+    <Box
+      width={50}
+      height={10}
+      opacity={0}
+      ref={(w) => {
+        boxRef = w;
+        if (visible.value) {
+          w.animate({
+            property: "opacity",
+            target: 1.0,
+            duration: 500,
+          });
+        }
+      }}
+    >
+      <Text content="Fading in..." />
+    </Box>
+  );
+}
+
+const app = Kraken.init();
+const instance = render(<FadeBox />, app);
+
+// Trigger animation after 1 second
+setTimeout(() => {
+  visible.value = true;
+}, 1000);
+
+const loop = createLoop({ app });
+await loop.start();
+app.shutdown();
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Theming" href="/guides/theming" icon="palette">
+    Animate theme properties like colors
+  </Card>
+  <Card title="Imperative API" href="/guides/imperative-api" icon="code">
+    Learn about widget property setters
+  </Card>
+  <Card title="JSX & Reconciler" href="/guides/jsx-reconciler" icon="react">
+    Trigger animations from reactive state changes
+  </Card>
+  <Card title="Events" href="/api/events" icon="bolt">
+    Trigger animations based on user input
+  </Card>
+</CardGroup>

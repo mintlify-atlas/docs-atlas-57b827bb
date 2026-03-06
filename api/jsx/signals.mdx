@@ -1,0 +1,349 @@
+---
+title: 'Signals'
+description: 'Reactive primitives for signal-driven JSX'
+icon: 'bolt'
+---
+
+Kraken TUI uses `@preact/signals-core` for reactive state management. Signals enable fine-grained reactivity: when a signal changes, only the widgets that depend on it are updated.
+
+## signal
+
+Create a reactive signal.
+
+```typescript
+function signal<T>(initialValue: T): Signal<T>
+```
+
+<ParamField path="initialValue" type="T" required>
+  The initial value of the signal.
+</ParamField>
+
+<ParamField path="returns" type="Signal<T>">
+  A signal object with `.value` getter/setter and `.peek()` method.
+</ParamField>
+
+### Usage
+
+```tsx
+import { signal } from 'kraken-tui';
+
+const count = signal(0);
+const name = signal('Alice');
+const theme = signal({ bg: '#1e1e2e', fg: '#cdd6f4' });
+
+// Read
+console.log(count.value); // 0
+
+// Write (triggers reactive updates)
+count.value++;
+name.value = 'Bob';
+```
+
+### In JSX Props
+
+Pass signals directly to props. The reconciler automatically wraps them in `effect()` to update the widget when the signal changes.
+
+```tsx
+const color = signal('#89b4fa');
+const isVisible = signal(true);
+
+<Text
+  content="Hello"
+  fg={color}      // Reactive: updates when color.value changes
+  visible={isVisible}
+/>
+```
+
+---
+
+## computed
+
+Create a computed signal that derives its value from other signals.
+
+```typescript
+function computed<T>(fn: () => T): ReadonlySignal<T>
+```
+
+<ParamField path="fn" type="() => T" required>
+  A function that reads from signals and returns a derived value. Re-runs automatically when dependencies change.
+</ParamField>
+
+<ParamField path="returns" type="ReadonlySignal<T>">
+  A read-only signal. Use `.value` to read, but cannot be written to directly.
+</ParamField>
+
+### Usage
+
+```tsx
+import { signal, computed } from 'kraken-tui';
+
+const count = signal(0);
+const doubled = computed(() => count.value * 2);
+
+console.log(doubled.value); // 0
+count.value = 5;
+console.log(doubled.value); // 10 (automatically updated)
+```
+
+### In JSX
+
+```tsx
+const firstName = signal('Alice');
+const lastName = signal('Smith');
+const fullName = computed(() => `${firstName.value} ${lastName.value}`);
+
+<Text content={fullName} />
+```
+
+<Tip>
+  Use `computed()` for derived state to avoid redundant calculations and keep your component logic clean.
+</Tip>
+
+---
+
+## effect
+
+Create a side effect that runs when signals change.
+
+```typescript
+function effect(fn: () => void | (() => void)): () => void
+```
+
+<ParamField path="fn" type="() => void | (() => void)" required>
+  A function that reads from signals and performs side effects. Runs immediately and re-runs when dependencies change. Optionally returns a cleanup function.
+</ParamField>
+
+<ParamField path="returns" type="() => void">
+  A dispose function. Call it to stop the effect from running.
+</ParamField>
+
+### Usage
+
+```tsx
+import { signal, effect } from 'kraken-tui';
+
+const count = signal(0);
+
+const dispose = effect(() => {
+  console.log(`Count is now: ${count.value}`);
+});
+// Logs: "Count is now: 0" (runs immediately)
+
+count.value++;
+// Logs: "Count is now: 1" (runs again)
+
+dispose(); // Stop the effect
+count.value++;
+// (no log — effect is disposed)
+```
+
+### With Cleanup
+
+```tsx
+const timer = signal(0);
+
+effect(() => {
+  const id = setInterval(() => {
+    timer.value++;
+  }, 1000);
+
+  // Cleanup function — runs before next effect or on dispose
+  return () => clearInterval(id);
+});
+```
+
+<Warning>
+  The reconciler automatically manages effects for reactive props. You typically don't need to call `effect()` manually unless implementing custom reactive logic.
+</Warning>
+
+---
+
+## batch
+
+Batch multiple signal updates into a single reactive cycle.
+
+```typescript
+function batch(fn: () => void): void
+```
+
+<ParamField path="fn" type="() => void" required>
+  A function that updates multiple signals. Effects and computed signals run only once after the batch completes.
+</ParamField>
+
+### Usage
+
+Without `batch()`, each signal update triggers effects immediately:
+
+```tsx
+import { signal, effect, batch } from 'kraken-tui';
+
+const x = signal(0);
+const y = signal(0);
+
+effect(() => {
+  console.log(`Position: (${x.value}, ${y.value})`);
+});
+
+x.value = 10; // Logs: "Position: (10, 0)"
+y.value = 20; // Logs: "Position: (10, 20)"
+```
+
+With `batch()`, effects run only once:
+
+```tsx
+batch(() => {
+  x.value = 10;
+  y.value = 20;
+});
+// Logs: "Position: (10, 20)" (only once)
+```
+
+### In JSX Updates
+
+```tsx
+const applyTheme = (theme: ThemeDef) => {
+  batch(() => {
+    rootBg.value = theme.bg;
+    fgColor.value = theme.fg;
+    accentColor.value = theme.accent;
+    borderColor.value = theme.border;
+  });
+};
+```
+
+<Tip>
+  Use `batch()` when updating multiple related signals to avoid redundant DOM updates and improve performance.
+</Tip>
+
+---
+
+## Signal API
+
+### `.value`
+
+Getter and setter for the signal's current value.
+
+```tsx
+const count = signal(0);
+
+// Read
+console.log(count.value); // 0
+
+// Write
+count.value = 5;
+```
+
+<Note>
+  Writing to `.value` triggers reactive updates in all effects and computed signals that depend on it.
+</Note>
+
+### `.peek()`
+
+Read the signal's value without subscribing to changes.
+
+```tsx
+const count = signal(0);
+
+effect(() => {
+  console.log(count.peek()); // Reads value but doesn't track dependency
+});
+
+count.value++; // Effect does NOT re-run
+```
+
+<Warning>
+  Use `.peek()` carefully. It's useful for reading signal values inside effects without creating circular dependencies.
+</Warning>
+
+---
+
+## Real-World Example
+
+From `migration-jsx.tsx`:
+
+```tsx
+import { signal, computed, batch } from 'kraken-tui';
+
+// State signals
+const statusText = signal("[Tab] Focus  [Esc] Quit");
+const rootBg = signal("#1e1e2e");
+const fgColor = signal("#cdd6f4");
+const accentColor = signal("#89b4fa");
+const labelColor = signal("#a6e3a1");
+const mutedColor = signal("#585b70");
+const borderColor = signal("#6c7086");
+
+// Theme definitions
+interface ThemeDef {
+  bg: string; fg: string; accent: string;
+  label: string; muted: string; border: string;
+}
+
+const themes: Record<string, ThemeDef> = {
+  "Dark Mode":  { bg: "#1e1e2e", fg: "#cdd6f4", accent: "#89b4fa", label: "#a6e3a1", muted: "#585b70", border: "#6c7086" },
+  "Light Mode": { bg: "#eff1f5", fg: "#4c4f69", accent: "#1e66f5", label: "#40a02b", muted: "#9ca0b0", border: "#8c8fa1" },
+};
+
+function applyTheme(name: string) {
+  const t = themes[name];
+  if (!t) return;
+  
+  batch(() => {
+    rootBg.value = t.bg;
+    fgColor.value = t.fg;
+    accentColor.value = t.accent;
+    labelColor.value = t.label;
+    mutedColor.value = t.muted;
+    borderColor.value = t.border;
+  });
+}
+
+// JSX tree with reactive props
+const tree = (
+  <Box width="100%" height="100%" bg={rootBg} fg={fgColor}>
+    <Text content="# Kraken TUI" fg={accentColor} bold />
+    <Text content={statusText} fg={mutedColor} />
+  </Box>
+);
+
+const root = render(tree, app);
+
+// Later: update theme (triggers reactive updates)
+applyTheme("Light Mode");
+```
+
+---
+
+## Signal Detection
+
+The reconciler uses the well-known `Symbol.for('preact-signals')` brand to detect signals:
+
+```typescript
+function isSignal(value: unknown): value is { readonly value: unknown } {
+  return (
+    value != null &&
+    typeof value === 'object' &&
+    'brand' in value &&
+    (value as { brand: unknown }).brand === Symbol.for('preact-signals')
+  );
+}
+```
+
+Any signal-like object with this brand is automatically wrapped in `effect()` when passed as a JSX prop.
+
+---
+
+## Performance Notes
+
+1. **Fine-grained updates**: Only widgets that depend on a changed signal are updated. Unrelated widgets are not re-rendered.
+2. **Automatic tracking**: Effects automatically track which signals they read. No manual dependency arrays.
+3. **Batched writes**: Use `batch()` to group multiple updates and trigger effects only once.
+4. **No virtual DOM diff**: Signals update widget props directly via FFI. No reconciliation overhead for static trees.
+
+---
+
+## See Also
+
+- [Render](/api/jsx/render) — Mounting and unmounting JSX trees
+- [Components](/api/jsx/components) — Component patterns and prop interfaces
+- [@preact/signals-core](https://preactjs.com/guide/v10/signals/) — Full signal documentation

@@ -1,0 +1,328 @@
+---
+title: Dashboard Layout
+description: Build terminal dashboards with multiple widgets and scrolling
+---
+
+## Overview
+
+This example demonstrates building a terminal dashboard with:
+
+- Multiple widget types in a complex layout
+- ScrollBox for scrollable content regions
+- Status bars and headers
+- Theme integration
+- Flexbox positioning
+
+## Complete Example
+
+```typescript
+import {
+  Kraken,
+  Box,
+  Text,
+  ScrollBox,
+  Input,
+  Select,
+  KeyCode,
+} from "kraken-tui";
+import type { KrakenEvent } from "kraken-tui";
+
+const app = Kraken.init();
+
+// Root container: full-width column layout
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+// 1. Header with markdown
+const header = new Text({
+  content: "# Terminal Dashboard\n\n**Live monitoring** — press *Escape* to quit.",
+  format: "markdown",
+  fg: "cyan",
+});
+header.setWidth("100%");
+header.setHeight(4);
+
+// 2. Control panel row
+const controlPanel = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 2,
+});
+
+const statusInput = new Input({
+  width: 40,
+  height: 3,
+  border: "rounded",
+  fg: "white",
+});
+statusInput.setFocusable(true);
+
+const modeSelect = new Select({
+  options: ["Normal", "Debug", "Verbose"],
+  width: 20,
+  height: 5,
+  border: "rounded",
+  fg: "white",
+});
+modeSelect.setFocusable(true);
+
+controlPanel.append(statusInput);
+controlPanel.append(modeSelect);
+
+// 3. Scrollable log region
+const scrollLabel = new Text({
+  content: "Application Logs (scroll with mouse wheel):",
+  bold: true,
+  fg: "magenta",
+});
+scrollLabel.setWidth("100%");
+scrollLabel.setHeight(1);
+
+const scrollBox = new ScrollBox({
+  width: "100%",
+  height: 12,
+  border: "single",
+  fg: "white",
+});
+
+const logContent = new Text({
+  content: [
+    "[INFO] Application started",
+    "[INFO] Loading configuration from config.json",
+    "[INFO] Connecting to database...",
+    "[SUCCESS] Database connection established",
+    "[INFO] Starting HTTP server on port 8080",
+    "[INFO] Server ready to accept connections",
+    "",
+    "[REQUEST] GET /api/users - 200 OK (45ms)",
+    "[REQUEST] POST /api/auth/login - 200 OK (120ms)",
+    "[REQUEST] GET /api/dashboard - 200 OK (23ms)",
+    "",
+    "[INFO] Background job started: cleanup-temp-files",
+    "[INFO] Cleaned 47 temporary files (1.2 MB freed)",
+    "[INFO] Background job completed successfully",
+    "",
+    "[WARNING] High memory usage detected: 82%",
+    "[INFO] Running garbage collection...",
+    "[SUCCESS] Memory usage reduced to 64%",
+    "",
+    "[REQUEST] GET /api/metrics - 200 OK (12ms)",
+    "[REQUEST] GET /api/health - 200 OK (5ms)",
+  ].join("\n"),
+  format: "plain",
+  fg: "white",
+});
+logContent.setWidth("100%");
+logContent.setHeight(40);
+
+scrollBox.append(logContent);
+
+// 4. Status bar
+const statusBar = new Text({
+  content: "[Tab] Focus  [Esc] Quit  [Scroll] Navigate logs",
+  fg: "bright-black",
+});
+statusBar.setWidth("100%");
+statusBar.setHeight(1);
+
+// Assemble dashboard
+root.append(header);
+root.append(controlPanel);
+root.append(scrollLabel);
+root.append(scrollBox);
+root.append(statusBar);
+
+app.setRoot(root);
+statusInput.focus();
+
+// Event loop
+let running = true;
+while (running) {
+  app.readInput(16);
+  
+  const events = app.drainEvents();
+  for (const event of events) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+    
+    if (event.type === "submit") {
+      if (event.target === statusInput.handle) {
+        const cmd = statusInput.getValue();
+        statusBar.setContent(`Command: ${cmd}`);
+        statusInput.setValue("");
+      } else if (event.target === modeSelect.handle) {
+        const idx = modeSelect.getSelected();
+        const mode = modeSelect.getOption(idx);
+        statusBar.setContent(`Mode switched to: ${mode}`);
+      }
+    }
+  }
+  
+  if (!running) break;
+  
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Key Concepts
+
+<Steps>
+
+### Layout Structure
+
+```typescript
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",  // Vertical stack
+  padding: 1,
+  gap: 1,                   // Space between sections
+});
+```
+
+Dashboards typically use a column layout with sections stacked vertically. Use `gap` to add consistent spacing.
+
+### Control Panel Row
+
+```typescript
+const controlPanel = new Box({
+  width: "100%",
+  flexDirection: "row",  // Horizontal layout
+  gap: 2,
+});
+
+controlPanel.append(statusInput);
+controlPanel.append(modeSelect);
+```
+
+Nest a row-oriented Box inside the column layout to place controls side-by-side.
+
+### Scrollable Content
+
+```typescript
+const scrollBox = new ScrollBox({
+  width: "100%",
+  height: 12,      // Fixed viewport height
+  border: "single",
+  fg: "white",
+});
+
+const logContent = new Text({
+  content: longLogString,
+  fg: "white",
+});
+logContent.setWidth("100%");
+logContent.setHeight(40);  // Content taller than viewport
+
+scrollBox.append(logContent);
+```
+
+`ScrollBox` provides a scrollable viewport. When the content height exceeds the box height, users can scroll with the mouse wheel.
+
+<Note>
+The content widget inside ScrollBox should have a height greater than the ScrollBox height to enable scrolling.
+</Note>
+
+### Markdown Headers
+
+```typescript
+const header = new Text({
+  content: "# Terminal Dashboard\n\n**Live monitoring** — press *Escape* to quit.",
+  format: "markdown",
+  fg: "cyan",
+});
+```
+
+Use `format: "markdown"` to render formatted text. Supports headings, bold, italic, and more.
+
+### Status Bar Pattern
+
+```typescript
+const statusBar = new Text({
+  content: "[Tab] Focus  [Esc] Quit",
+  fg: "bright-black",
+});
+statusBar.setWidth("100%");
+statusBar.setHeight(1);
+```
+
+Place a status bar at the bottom with keyboard hints. Update its content in response to events.
+
+</Steps>
+
+## Adding Theming
+
+Apply themes to style your entire dashboard:
+
+```typescript
+import { Theme } from "kraken-tui";
+
+const darkTheme = Theme.dark();
+app.switchTheme(darkTheme);
+
+// Or create a custom theme
+const customTheme = Theme.create();
+customTheme.setBackground("#1e1e2e");
+customTheme.setForeground("#cdd6f4");
+customTheme.setBorderColor("#6c7086");
+app.switchTheme(customTheme);
+```
+
+Themes automatically apply to all widgets in the tree.
+
+## Dynamic Updates
+
+Update dashboard content in real-time:
+
+```typescript
+let logLines = [];
+
+function addLogLine(line: string) {
+  logLines.push(line);
+  if (logLines.length > 100) {
+    logLines.shift();  // Keep last 100 lines
+  }
+  logContent.setContent(logLines.join("\n"));
+}
+
+// In event loop
+addLogLine(`[${new Date().toISOString()}] New event occurred`);
+```
+
+## How to Run
+
+```bash
+# Build native core
+cargo build --manifest-path native/Cargo.toml --release
+
+# Run the full demo
+bun run examples/demo.ts
+```
+
+## Complete Source
+
+See the full dashboard example with live theme switching:
+- `examples/demo.ts` - Full interactive demo
+- `examples/showcase.ts` - Advanced dashboard with animations
+
+## Next Steps
+
+- Learn about [JSX apps](/examples/jsx-app) for reactive dashboards
+- Explore [theming](/core-concepts/theming) for visual customization
+- See [animations](/core-concepts/animations) to add motion
+
+## Related
+
+- [API Reference: ScrollBox](/api-reference/widgets/scrollbox)
+- [API Reference: Box](/api-reference/widgets/box)
+- [Core Concepts: Flexbox Layout](/core-concepts/layout)
+- [Core Concepts: Theming](/core-concepts/theming)

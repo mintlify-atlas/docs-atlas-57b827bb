@@ -1,0 +1,469 @@
+---
+title: JSX & Reconciler
+description: Build reactive terminal UIs with JSX syntax and signal-driven state
+---
+
+Kraken TUI provides a JSX reconciler powered by `@preact/signals-core` for building declarative, reactive terminal applications. This approach offers automatic UI updates when state changes, similar to React.
+
+## Why JSX?
+
+The JSX reconciler offers several advantages over the imperative API:
+
+- **Declarative** — Describe what the UI should look like, not how to build it
+- **Reactive** — UI updates automatically when signals change
+- **Composable** — Build reusable component functions
+- **Familiar** — If you know React, you know this pattern
+
+<Note>
+The JSX layer is a thin wrapper over the imperative API. Both approaches use the same native Rust engine.
+</Note>
+
+## Setup
+
+Configure TypeScript to use Kraken's JSX runtime:
+
+```json tsconfig.json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "kraken-tui"
+  }
+}
+```
+
+## Basic JSX Syntax
+
+```tsx
+import { render, Kraken } from "kraken-tui";
+import { jsx, jsxs } from "kraken-tui/jsx-runtime";
+
+const app = Kraken.init();
+
+const tree = (
+  <Box width="100%" height="100%" flexDirection="column">
+    <Text content="Hello, Kraken TUI!" fg="cyan" />
+  </Box>
+);
+
+const instance = render(tree, app);
+```
+
+<Tip>
+All widget types from the imperative API are available in JSX: `<Box>`, `<Text>`, `<Input>`, `<Select>`, `<ScrollBox>`, `<TextArea>`.
+</Tip>
+
+## Signal-Driven Reactivity
+
+Use signals from `@preact/signals-core` for reactive state:
+
+```tsx
+import { signal } from "kraken-tui";
+
+const count = signal(0);
+const message = signal("Click me!");
+
+const tree = (
+  <Box flexDirection="column">
+    <Text content={count} fg="green" />
+    <Text content={message} fg="yellow" />
+  </Box>
+);
+
+// UI updates automatically when signals change
+count.value++;
+message.value = "Clicked!";
+```
+
+### Computed Values
+
+```tsx
+import { signal, computed } from "kraken-tui";
+
+const firstName = signal("John");
+const lastName = signal("Doe");
+
+const fullName = computed(() => `${firstName.value} ${lastName.value}`);
+
+const tree = <Text content={fullName} />;
+```
+
+### Effects
+
+```tsx
+import { signal, effect } from "kraken-tui";
+
+const theme = signal("dark");
+
+effect(() => {
+  console.log("Theme changed to:", theme.value);
+});
+```
+
+## Component Functions
+
+Create reusable components as functions:
+
+```tsx
+interface ButtonProps {
+  label: string;
+  onClick?: () => void;
+}
+
+function Button({ label, onClick }: ButtonProps) {
+  return (
+    <Text
+      content={`[ ${label} ]`}
+      border="rounded"
+      width={label.length + 4}
+      height={3}
+      fg="green"
+      focusable={true}
+      onSubmit={onClick}
+    />
+  );
+}
+
+// Usage
+const tree = (
+  <Box flexDirection="column">
+    <Button label="Submit" onClick={() => console.log("Submitted!")} />
+    <Button label="Cancel" onClick={() => console.log("Cancelled!")} />
+  </Box>
+);
+```
+
+## Event Handlers
+
+Attach event handlers directly to JSX elements:
+
+```tsx
+const tree = (
+  <Input
+    width={30}
+    height={3}
+    onSubmit={(event) => {
+      console.log("Submit event:", event);
+    }}
+    onChange={(event) => {
+      console.log("Value changed:", event);
+    }}
+  />
+);
+```
+
+### Available Event Handlers
+
+- `onKey` — Keyboard events
+- `onMouse` — Mouse events
+- `onFocus` — Focus gained/lost
+- `onChange` — Value changed
+- `onSubmit` — Enter pressed
+- `onAccessibility` — Accessibility events
+
+## The Event Loop
+
+Use `createLoop` for an animation-aware async event loop:
+
+```tsx
+import { createLoop, KeyCode } from "kraken-tui";
+import type { KrakenEvent } from "kraken-tui";
+
+const app = Kraken.init();
+const instance = render(tree, app);
+
+const loop = createLoop({
+  app,
+  onEvent(event: KrakenEvent) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+    }
+  },
+  onTick() {
+    // Called every frame (optional)
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+<Note>
+`createLoop` automatically dispatches events to JSX handler props. It also optimizes rendering: ~60fps when animations are active, blocking on input when idle.
+</Note>
+
+## Complete Example
+
+Here's the complete JSX version of the interactive demo from `examples/migration-jsx.tsx`:
+
+```tsx
+import {
+  Kraken,
+  signal,
+  render,
+  createLoop,
+  KeyCode,
+} from "kraken-tui";
+import { jsx, jsxs } from "kraken-tui/jsx-runtime";
+import type { KrakenEvent, Widget } from "kraken-tui";
+import { ffi } from "kraken-tui/ffi";
+
+// Reactive state
+const statusText = signal("[Tab] Focus  [Esc] Quit");
+const headerColor = signal("#89b4fa");
+const rootBg = signal("#1e1e2e");
+const fgColor = signal("#cdd6f4");
+
+// Widget refs for event handling
+let inputWidget: Widget | null = null;
+let selectWidget: Widget | null = null;
+
+// JSX Tree
+const tree = (
+  <Box
+    width="100%"
+    height="100%"
+    flexDirection="column"
+    padding={1}
+    gap={1}
+    bg={rootBg}
+  >
+    {/* Header */}
+    <Text
+      key="header"
+      content="# Kraken TUI Demo (JSX)\n\n**Interactive dashboard**"
+      format="markdown"
+      fg={headerColor}
+      width="100%"
+      height={4}
+    />
+
+    {/* Input and Select */}
+    <Box key="middle" width="100%" flexDirection="row" gap={2}>
+      <Text
+        content="Name:"
+        bold={true}
+        fg={"#a6e3a1"}
+        width={6}
+        height={3}
+      />
+      <Input
+        key="input"
+        width={30}
+        height={3}
+        border="rounded"
+        fg={fgColor}
+        bg={rootBg}
+        maxLength={40}
+        focusable={true}
+        ref={(w: Widget) => { inputWidget = w; }}
+      />
+
+      <Text
+        content="Theme:"
+        bold={true}
+        fg={"#a6e3a1"}
+        width={7}
+        height={3}
+      />
+      <Select
+        key="select"
+        options={["Dark Mode", "Light Mode", "Solarized"]}
+        width={25}
+        height={7}
+        border="rounded"
+        fg={fgColor}
+        bg={rootBg}
+        focusable={true}
+        ref={(w: Widget) => { selectWidget = w; }}
+      />
+    </Box>
+
+    {/* Status bar */}
+    <Text
+      key="status"
+      content={statusText}
+      fg={"#585b70"}
+      width="100%"
+      height={1}
+    />
+  </Box>
+);
+
+// Mount and run
+const app = Kraken.init();
+const root = render(tree, app);
+
+if (inputWidget) inputWidget.focus();
+
+// Helper to get Select option text
+function getSelectOption(handle: number, index: number): string {
+  const buf = Buffer.alloc(256);
+  const written = ffi.tui_select_get_option(handle, index, buf, 256);
+  if (written <= 0) return "";
+  return buf.toString("utf-8", 0, written);
+}
+
+// Helper to get Input value
+function getInputValue(handle: number): string {
+  const len = ffi.tui_get_content_len(handle);
+  if (len <= 0) return "";
+  const buf = Buffer.alloc(len + 1);
+  const written = ffi.tui_get_content(handle, buf, len + 1);
+  return buf.toString("utf-8", 0, written);
+}
+
+const loop = createLoop({
+  app,
+  onEvent(event: KrakenEvent) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+      return;
+    }
+
+    if (event.type === "submit") {
+      if (inputWidget && event.target === inputWidget.handle) {
+        const value = getInputValue(inputWidget.handle);
+        statusText.value = `Submitted input: "${value}"`;
+      } else if (selectWidget && event.target === selectWidget.handle) {
+        const idx = ffi.tui_select_get_selected(selectWidget.handle);
+        const opt = getSelectOption(selectWidget.handle, idx);
+        statusText.value = `Selected: ${opt}`;
+      }
+    }
+
+    if (event.type === "change") {
+      if (selectWidget && event.target === selectWidget.handle && event.selectedIndex != null) {
+        const opt = getSelectOption(selectWidget.handle, event.selectedIndex);
+        statusText.value = `Theme: ${opt}`;
+      }
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+## Ref Callbacks
+
+Access the underlying widget instance:
+
+```tsx
+let myInput: Widget | null = null;
+
+const tree = (
+  <Input
+    ref={(widget) => {
+      myInput = widget;
+    }}
+  />
+);
+
+// Later, use the ref
+if (myInput) {
+  myInput.focus();
+}
+```
+
+## Keyed Children
+
+Use `key` props for efficient reconciliation:
+
+```tsx
+const items = signal(["Apple", "Banana", "Cherry"]);
+
+const tree = (
+  <Box flexDirection="column">
+    {items.value.map((item) => (
+      <Text key={item} content={item} />
+    ))}
+  </Box>
+);
+```
+
+<Tip>
+Keys help the reconciler identify which items have changed, moved, or been removed, enabling efficient updates.
+</Tip>
+
+## Fragments
+
+Group multiple elements without creating a wrapper:
+
+```tsx
+import { Fragment } from "kraken-tui/jsx-runtime";
+
+function Items() {
+  return (
+    <Fragment>
+      <Text content="Item 1" />
+      <Text content="Item 2" />
+      <Text content="Item 3" />
+    </Fragment>
+  );
+}
+```
+
+## Comparison with Imperative API
+
+<Tabs>
+  <Tab title="Imperative">
+    ```typescript
+    const count = 0;
+    const text = new Text({ content: String(count) });
+    root.append(text);
+
+    // Update requires manual setter call
+    count++;
+    text.setContent(String(count));
+    ```
+  </Tab>
+  <Tab title="JSX + Signals">
+    ```tsx
+    const count = signal(0);
+    const tree = <Text content={count} />;
+
+    // Update happens automatically
+    count.value++;
+    ```
+  </Tab>
+</Tabs>
+
+## Lifecycle & Cleanup
+
+Signal effects are automatically disposed when components unmount:
+
+```tsx
+import { signal, effect } from "kraken-tui";
+
+function Component() {
+  const timer = signal(0);
+
+  // Effect is disposed when component unmounts
+  effect(() => {
+    const interval = setInterval(() => {
+      timer.value++;
+    }, 1000);
+
+    return () => clearInterval(interval);
+  });
+
+  return <Text content={timer} />;
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Imperative API" href="/guides/imperative-api" icon="code">
+    Learn the foundational imperative approach
+  </Card>
+  <Card title="Theming" href="/guides/theming" icon="palette">
+    Apply themes to your reactive components
+  </Card>
+  <Card title="Animations" href="/guides/animations" icon="sparkles">
+    Animate properties with smooth transitions
+  </Card>
+  <Card title="Accessibility" href="/guides/accessibility" icon="universal-access">
+    Add accessibility roles and labels to JSX elements
+  </Card>
+</CardGroup>

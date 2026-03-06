@@ -1,0 +1,361 @@
+---
+title: 'Event Loop'
+description: 'Animation-aware event loop utilities'
+icon: 'rotate'
+---
+
+The event loop manages input polling, event dispatch, and rendering. It automatically adjusts frame rate based on animation activity: 60fps when animating, blocking input poll when idle.
+
+## createLoop
+
+Create an animation-aware async event loop.
+
+```typescript
+function createLoop(options: LoopOptions): Loop
+```
+
+<ParamField path="options" type="LoopOptions" required>
+  Configuration for the event loop.
+</ParamField>
+
+<ParamField path="returns" type="Loop">
+  A loop object with `start()` and `stop()` methods.
+</ParamField>
+
+---
+
+## LoopOptions
+
+```typescript
+interface LoopOptions {
+  app: Kraken;
+  onEvent?: (event: KrakenEvent) => void;
+  onTick?: () => void;
+  fps?: number;
+  idleTimeout?: number;
+  disableJsxDispatch?: boolean;
+  mode?: "onChange" | "continuous";
+}
+```
+
+<ParamField path="app" type="Kraken" required>
+  The Kraken application instance.
+</ParamField>
+
+<ParamField path="onEvent" type="(event: KrakenEvent) => void">
+  Called for each event during drain. Fires **before** JSX handler dispatch.
+</ParamField>
+
+<ParamField path="onTick" type="() => void">
+  Called each tick after events are drained, before render.
+</ParamField>
+
+<ParamField path="fps" type="number">
+  FPS target when animating. Default: `60`.
+</ParamField>
+
+<ParamField path="idleTimeout" type="number">
+  Input poll timeout (ms) when idle. Default: `100`.
+</ParamField>
+
+<ParamField path="disableJsxDispatch" type="boolean">
+  Disable automatic dispatch to JSX event handler props. Default: `false`.
+</ParamField>
+
+<ParamField path="mode" type="'onChange' | 'continuous'">
+  Loop mode. `"onChange"` (default) auto-detects animations; `"continuous"` forces fixed-fps.
+</ParamField>
+
+---
+
+## Loop Interface
+
+```typescript
+interface Loop {
+  start: () => Promise<void>;
+  stop: () => void;
+}
+```
+
+<ParamField path="start" type="() => Promise<void>">
+  Start the loop. Resolves when stopped.
+</ParamField>
+
+<ParamField path="stop" type="() => void">
+  Signal the loop to stop after the current tick.
+</ParamField>
+
+---
+
+## Usage
+
+### Basic Loop
+
+```tsx
+import { Kraken, createLoop, render, KeyCode } from 'kraken-tui';
+
+const app = Kraken.init();
+const root = render(
+  <Box width="100%" height="100%">
+    <Text content="Hello, world!" />
+  </Box>,
+  app
+);
+
+const loop = createLoop({
+  app,
+  onEvent(event) {
+    if (event.type === 'key' && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+### With onTick for Live State
+
+```tsx
+import { signal } from 'kraken-tui';
+
+const timestamp = signal(Date.now());
+
+const loop = createLoop({
+  app,
+  onTick() {
+    timestamp.value = Date.now();
+  },
+});
+
+const root = render(
+  <Text content={timestamp} />,
+  app
+);
+
+await loop.start();
+```
+
+### Continuous Mode (Fixed FPS)
+
+```tsx
+const loop = createLoop({
+  app,
+  mode: 'continuous', // Always run at 60fps, even without animations
+  fps: 30, // Custom frame rate
+});
+```
+
+---
+
+## dispatchToJsxHandlers
+
+Dispatch an event to JSX event handler props registered on the target widget.
+
+```typescript
+function dispatchToJsxHandlers(event: KrakenEvent): void
+```
+
+<ParamField path="event" type="KrakenEvent" required>
+  The event to dispatch.
+</ParamField>
+
+### Usage
+
+This function is called automatically by `createLoop()` unless `disableJsxDispatch: true`. Use it for custom event dispatch logic:
+
+```tsx
+import { dispatchToJsxHandlers } from 'kraken-tui';
+
+for (const event of app.drainEvents()) {
+  // Custom pre-processing
+  if (event.type === 'key') {
+    console.log(`Key: ${event.keyCode}`);
+  }
+  
+  // Dispatch to JSX handlers
+  dispatchToJsxHandlers(event);
+}
+```
+
+### Event Type Mapping
+
+The loop maps event types to JSX handler props:
+
+| Event Type | JSX Handler Prop |
+|------------|------------------|
+| `key` | `onKey` |
+| `mouse` | `onMouse` |
+| `focus` | `onFocus` |
+| `change` | `onChange` |
+| `submit` | `onSubmit` |
+| `accessibility` | `onAccessibility` |
+
+---
+
+## Animation Detection
+
+The loop uses a performance counter to detect active animations:
+
+```typescript
+export const PERF_ACTIVE_ANIMATIONS = 6;
+
+const animating = app.getPerfCounter(PERF_ACTIVE_ANIMATIONS) > 0n;
+```
+
+### Adaptive Behavior
+
+- **Animating** (`mode: "onChange"` and animations active):
+  - Non-blocking input poll (`readInput(0)`)
+  - Sleep `1000 / fps` ms (default: 16ms for 60fps)
+- **Idle** (no animations):
+  - Blocking input poll (`readInput(idleTimeout)`)
+  - Default timeout: 100ms
+
+<Tip>
+  Use `"onChange"` mode (default) for optimal CPU usage. The loop automatically switches to 60fps only when animations are active.
+</Tip>
+
+---
+
+## Real-World Example
+
+From `migration-jsx.tsx`:
+
+```tsx
+import {
+  Kraken,
+  signal,
+  render,
+  createLoop,
+  KeyCode,
+} from 'kraken-tui';
+import { ffi } from 'kraken-tui/ffi';
+
+const statusText = signal("[Tab] Focus  [Esc] Quit");
+let inputWidget: Widget | null = null;
+let selectWidget: Widget | null = null;
+
+const tree = (
+  <Box width="100%" height="100%" flexDirection="column" padding={1}>
+    <Text content="# Kraken TUI Demo" format="markdown" />
+    <Input
+      width={30}
+      height={3}
+      border="rounded"
+      focusable
+      ref={(w) => { inputWidget = w; }}
+    />
+    <Select
+      options={["Dark Mode", "Light Mode", "Solarized"]}
+      width={25}
+      height={7}
+      border="rounded"
+      focusable
+      ref={(w) => { selectWidget = w; }}
+    />
+    <Text content={statusText} fg="#585b70" />
+  </Box>
+);
+
+const app = Kraken.init();
+const root = render(tree, app);
+
+if (inputWidget) inputWidget.focus();
+
+function getInputValue(handle: number): string {
+  const len = ffi.tui_get_content_len(handle);
+  if (len <= 0) return '';
+  const buf = Buffer.alloc(len + 1);
+  const written = ffi.tui_get_content(handle, buf, len + 1);
+  return buf.toString('utf-8', 0, written);
+}
+
+function getSelectOption(handle: number, index: number): string {
+  const buf = Buffer.alloc(256);
+  const written = ffi.tui_select_get_option(handle, index, buf, 256);
+  if (written <= 0) return '';
+  return buf.toString('utf-8', 0, written);
+}
+
+const loop = createLoop({
+  app,
+  onEvent(event) {
+    if (event.type === 'key' && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+      return;
+    }
+
+    if (event.type === 'submit') {
+      if (inputWidget && event.target === inputWidget.handle) {
+        const value = getInputValue(inputWidget.handle);
+        statusText.value = `Submitted input: "${value}"`;
+      } else if (selectWidget && event.target === selectWidget.handle) {
+        const idx = ffi.tui_select_get_selected(selectWidget.handle);
+        const opt = getSelectOption(selectWidget.handle, idx);
+        statusText.value = `Selected: ${opt}`;
+      }
+    }
+
+    if (event.type === 'change') {
+      if (selectWidget && event.target === selectWidget.handle && event.selectedIndex != null) {
+        const opt = getSelectOption(selectWidget.handle, event.selectedIndex);
+        statusText.value = `Theme: ${opt}`;
+      }
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+---
+
+## Manual Loop Pattern
+
+For fine-grained control, implement a custom loop:
+
+```tsx
+import { Kraken, render } from 'kraken-tui';
+
+const app = Kraken.init();
+const root = render(<Box />, app);
+
+let running = true;
+
+while (running) {
+  // Poll input (16ms timeout ≈ 60fps)
+  app.readInput(16);
+
+  // Drain and dispatch events
+  for (const event of app.drainEvents()) {
+    if (event.type === 'key' && event.keyCode === KeyCode.Escape) {
+      running = false;
+    }
+    dispatchToJsxHandlers(event);
+  }
+
+  // Render
+  app.render();
+
+  // Optional: sleep to cap frame rate
+  await Bun.sleep(16);
+}
+
+app.shutdown();
+```
+
+<Warning>
+  Manual loops require careful handling of animation-aware frame timing. Use `createLoop()` unless you need custom scheduling logic.
+</Warning>
+
+---
+
+## See Also
+
+- [Render](/api/jsx/render) — Mounting and unmounting JSX trees
+- [Signals](/api/jsx/signals) — Reactive primitives for state management
+- [Components](/api/jsx/components) — Component patterns and prop interfaces
+- [Kraken](/api/kraken) — Application lifecycle and rendering

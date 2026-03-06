@@ -1,80 +1,384 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Build your first terminal UI in 5 minutes"
 ---
 
-## Get started in three steps
+Get up and running with Kraken TUI quickly. This guide will walk you through creating your first interactive terminal application.
 
-Get your documentation site running locally and make your first customization.
+## Prerequisites
 
-### Step 1: Set up your local environment
+Before you begin, make sure you have installed:
+- Bun runtime
+- Rust and Cargo
+- Kraken TUI package
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+See the [Installation guide](/installation) for detailed setup instructions.
 
-### Step 2: Deploy your changes
+## Your First Application
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+Let's build a simple "Hello World" application with interactive controls.
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+<Steps>
+  <Step title="Create a new file">
+    Create a new file called `hello.ts`:
+    ```typescript hello.ts
+    import { Kraken, Box, Text, KeyCode } from "kraken-tui";
+    ```
+  </Step>
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+  <Step title="Initialize the app">
+    Create and initialize the Kraken application:
+    ```typescript
+    const app = Kraken.init();
+    ```
+  </Step>
 
-### Step 3: Go live
+  <Step title="Build your UI">
+    Create a root container and add a text widget:
+    ```typescript
+    const root = new Box({ 
+      width: "100%", 
+      height: "100%", 
+      flexDirection: "column",
+      padding: 2 
+    });
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+    const text = new Text({ 
+      content: "Hello, Kraken TUI!\n\nPress ESC to exit", 
+      fg: "#89b4fa",
+      bold: true 
+    });
 
-## Next steps
+    root.append(text);
+    app.setRoot(root);
+    ```
+  </Step>
 
-Now that you have your docs running, explore these key features:
+  <Step title="Add the event loop">
+    Handle input and render the UI:
+    ```typescript
+    let running = true;
+
+    while (running) {
+      app.readInput(16); // 16ms = ~60fps
+      
+      for (const event of app.drainEvents()) {
+        if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+          running = false;
+        }
+      }
+      
+      app.render();
+    }
+
+    app.shutdown();
+    ```
+  </Step>
+
+  <Step title="Run your app">
+    Build the native core and run your application:
+    ```bash
+    cargo build --manifest-path native/Cargo.toml --release
+    bun run hello.ts
+    ```
+  </Step>
+</Steps>
+
+## Complete Example
+
+Here's the full code for your first Kraken TUI app:
+
+```typescript hello.ts
+import { Kraken, Box, Text, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+
+const root = new Box({ 
+  width: "100%", 
+  height: "100%", 
+  flexDirection: "column",
+  padding: 2 
+});
+
+const text = new Text({ 
+  content: "Hello, Kraken TUI!\n\nPress ESC to exit", 
+  fg: "#89b4fa",
+  bold: true 
+});
+
+root.append(text);
+app.setRoot(root);
+
+let running = true;
+
+while (running) {
+  app.readInput(16);
+  
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+    }
+  }
+  
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Understanding the Code
+
+Let's break down the key components:
+
+### Initialization
+```typescript
+const app = Kraken.init();
+```
+Initializes the terminal, enters raw mode, and sets up the native Rust core.
+
+### Widget Tree
+```typescript
+const root = new Box({ ... });
+const text = new Text({ ... });
+root.append(text);
+app.setRoot(root);
+```
+Creates a widget hierarchy and sets it as the application root. Box is a container widget, Text displays content.
+
+### Event Loop
+```typescript
+while (running) {
+  app.readInput(16);           // Read input with 16ms timeout
+  for (const event of ...) {   // Drain pending events
+    // Handle events
+  }
+  app.render();                // Execute render pass
+}
+```
+The event loop runs at ~60fps, processing input and rendering changes.
+
+### Cleanup
+```typescript
+app.shutdown();
+```
+Restores terminal state and cleans up resources.
+
+## Interactive Example
+
+Let's add user input to make it more interactive:
+
+<Tabs>
+  <Tab title="Imperative">
+    ```typescript interactive.ts
+    import { Kraken, Box, Text, Input, KeyCode } from "kraken-tui";
+
+    const app = Kraken.init();
+
+    const root = new Box({ 
+      width: "100%", 
+      height: "100%", 
+      flexDirection: "column",
+      gap: 1,
+      padding: 2 
+    });
+
+    const label = new Text({ 
+      content: "Enter your name:", 
+      fg: "#a6e3a1",
+      bold: true 
+    });
+
+    const input = new Input({ 
+      width: 30, 
+      height: 3,
+      border: "rounded",
+      fg: "#cdd6f4"
+    });
+
+    const status = new Text({ 
+      content: "Press ESC to exit", 
+      fg: "#585b70" 
+    });
+
+    root.append(label);
+    root.append(input);
+    root.append(status);
+    app.setRoot(root);
+
+    input.focus();
+
+    let running = true;
+
+    while (running) {
+      app.readInput(16);
+      
+      for (const event of app.drainEvents()) {
+        if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+          running = false;
+        }
+        
+        if (event.type === "submit" && event.target === input.handle) {
+          const content = input.getContent();
+          status.setContent(`Hello, ${content}!`);
+        }
+      }
+      
+      app.render();
+    }
+
+    app.shutdown();
+    ```
+  </Tab>
+
+  <Tab title="JSX">
+    ```tsx interactive.tsx
+    import { Kraken, signal, render, createLoop, KeyCode } from "kraken-tui";
+
+    const name = signal("");
+    const greeting = signal("Press ESC to exit");
+
+    const app = Kraken.init();
+
+    const tree = (
+      <Box width="100%" height="100%" flexDirection="column" gap={1} padding={2}>
+        <Text content="Enter your name:" fg="#a6e3a1" bold />
+        
+        <Input 
+          width={30} 
+          height={3}
+          border="rounded"
+          fg="#cdd6f4"
+          focusable
+          onSubmit={(e) => {
+            greeting.value = `Hello, ${name.value}!`;
+          }}
+          onChange={(e) => {
+            // Update signal on change if needed
+          }}
+        />
+        
+        <Text content={greeting} fg="#585b70" />
+      </Box>
+    );
+
+    render(tree, app);
+
+    const loop = createLoop({
+      app,
+      onEvent(event) {
+        if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+          loop.stop();
+        }
+      }
+    });
+
+    await loop.start();
+    app.shutdown();
+    ```
+  </Tab>
+</Tabs>
+
+## Next Steps
+
+Now that you have a working application, explore more features:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card
+    title="Core Concepts"
+    icon="book"
+    href="/concepts/widgets"
+  >
+    Learn about widgets, layout, and styling
+  </Card>
+  <Card
+    title="Examples"
+    icon="code"
+    href="/examples/interactive-form"
+  >
+    See more complete examples
+  </Card>
+  <Card
+    title="API Reference"
+    icon="brackets-curly"
+    href="/api/kraken"
+  >
+    Explore the full API documentation
+  </Card>
+  <Card
+    title="JSX Guide"
+    icon="react"
+    href="/guides/jsx-reconciler"
+  >
+    Learn about declarative JSX syntax
+  </Card>
 </CardGroup>
 
+## Common Patterns
+
+### Layout with Flexbox
+```typescript
+const container = new Box({
+  width: "100%",
+  flexDirection: "row",  // Horizontal layout
+  justifyContent: "space-between",
+  gap: 2
+});
+```
+
+### Styling Widgets
+```typescript
+const text = new Text({
+  content: "Styled text",
+  fg: "#89b4fa",      // Foreground color
+  bg: "#1e1e2e",      // Background color
+  bold: true,
+  italic: false,
+  underline: false
+});
+```
+
+### Event Handling
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "key") {
+    console.log(`Key pressed: ${event.keyCode}`);
+  }
+  if (event.type === "submit") {
+    console.log(`Submitted from widget: ${event.target}`);
+  }
+}
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Native library not found">
+    Make sure you've built the native core:
+    ```bash
+    cargo build --manifest-path native/Cargo.toml --release
+    ```
+  </Accordion>
+
+  <Accordion title="Terminal not restoring">
+    Always call `app.shutdown()` before exiting. Use try/finally if needed:
+    ```typescript
+    const app = Kraken.init();
+    try {
+      // Your app code
+    } finally {
+      app.shutdown();
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Widgets not showing">
+    Ensure you:
+    1. Set the root with `app.setRoot()`
+    2. Call `app.render()` in your event loop
+    3. Check widget dimensions aren't zero
+  </Accordion>
+</AccordionGroup>
+
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+The event loop pattern shown here is synchronous. For async applications, see the [JSX Reconciler guide](/guides/jsx-reconciler) which uses `createLoop` for animation-aware async loops.
 </Note>

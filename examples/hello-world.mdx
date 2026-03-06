@@ -1,0 +1,156 @@
+---
+title: Hello World
+description: Your first Kraken TUI application
+---
+
+## Overview
+
+This guide walks you through creating the simplest possible Kraken TUI application. You'll learn the essential building blocks: initializing the app, creating widgets, and running the event loop.
+
+## Complete Example
+
+```typescript
+import { Kraken, Box, Text, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+});
+
+const label = new Text({
+  content: "Hello, Kraken TUI!",
+  fg: "#00FF00",
+  bold: true,
+});
+label.setWidth("100%");
+label.setHeight(1);
+
+root.append(label);
+app.setRoot(root);
+
+let running = true;
+while (running) {
+  app.readInput(16);  // 16ms timeout (~60fps)
+  
+  const events = app.drainEvents();
+  for (const event of events) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+  }
+  
+  if (!running) break;
+  
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Key Concepts
+
+<Steps>
+
+### Initialize the Application
+
+```typescript
+const app = Kraken.init();
+```
+
+This creates the Kraken TUI context and initializes the native Rust core. You must call this before creating any widgets or themes.
+
+### Create the Root Container
+
+```typescript
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+});
+```
+
+Every Kraken app needs a root widget. `Box` is a container that uses flexbox layout. Set it to `100%` width/height to fill the terminal.
+
+### Add Child Widgets
+
+```typescript
+const label = new Text({
+  content: "Hello, Kraken TUI!",
+  fg: "#00FF00",
+  bold: true,
+});
+label.setWidth("100%");
+label.setHeight(1);
+
+root.append(label);
+```
+
+`Text` widgets display content. You can set styling properties like foreground color (`fg`), background (`bg`), and text formatting. Use `append()` to add children to containers.
+
+### Mount and Run
+
+```typescript
+app.setRoot(root);
+
+let running = true;
+while (running) {
+  app.readInput(16);        // Read input with timeout
+  const events = app.drainEvents();  // Get all events
+  
+  // Handle events
+  for (const event of events) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+    }
+  }
+  
+  app.render();  // Draw the frame
+}
+```
+
+The event loop runs at approximately 60fps (16ms per frame). Each iteration:
+1. Reads terminal input
+2. Processes events
+3. Renders the UI
+
+### Clean Shutdown
+
+```typescript
+app.shutdown();
+```
+
+Always call `shutdown()` to restore the terminal to its original state.
+
+</Steps>
+
+## How to Run
+
+<Note>
+You must build the native Rust core before running any TypeScript examples.
+</Note>
+
+```bash
+# Build the native core
+cargo build --manifest-path native/Cargo.toml --release
+
+# Run your application
+bun run hello-world.ts
+```
+
+## Next Steps
+
+- Learn about [interactive forms](/examples/interactive-form) with input widgets
+- Explore [styling and theming](/core-concepts/theming)
+- See [all available widgets](/api-reference/widgets/overview)
+
+## Related
+
+- [Core Concepts: Application Lifecycle](/core-concepts/lifecycle)
+- [Core Concepts: Event Handling](/core-concepts/events)
+- [API Reference: Kraken](/api-reference/kraken)

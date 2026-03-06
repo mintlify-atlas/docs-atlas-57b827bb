@@ -1,0 +1,349 @@
+---
+title: "Input"
+description: "Single-line text input widget with cursor control and masking"
+---
+
+# Input
+
+The `Input` widget provides single-line text entry with keyboard support, cursor positioning, character masking (for passwords), and max length constraints. It emits `change` and `submit` events for user interactions.
+
+## Constructor
+
+```typescript
+import { Input } from "kraken-tui";
+
+const input = new Input(options);
+```
+
+### Options
+
+<ParamField path="width" type="string | number" optional>
+  Width of the input field. Fixed number or percentage string.
+</ParamField>
+
+<ParamField path="height" type="string | number" optional>
+  Height of the input field. Typically 1 or 3 (with border).
+</ParamField>
+
+<ParamField path="maxLength" type="number" optional>
+  Maximum number of characters allowed. No limit if not specified.
+</ParamField>
+
+<ParamField path="mask" type="string" optional>
+  Character used to mask input (for password fields). Commonly `"*"` or `"•"`. If not set, input is displayed as plain text.
+</ParamField>
+
+<ParamField path="fg" type="string | number" optional>
+  Foreground (text) color.
+</ParamField>
+
+<ParamField path="bg" type="string | number" optional>
+  Background color.
+</ParamField>
+
+<ParamField path="border" type="string" optional>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`.
+</ParamField>
+
+## Methods
+
+### Instance Methods
+
+<ResponseField name="getValue" type="() => string">
+  Get the current input value.
+
+  ```typescript
+  const value = input.getValue();
+  console.log("User entered:", value);
+  ```
+</ResponseField>
+
+<ResponseField name="getCursor" type="() => number">
+  Get the current cursor position (0-based index).
+
+  ```typescript
+  const position = input.getCursor();
+  ```
+</ResponseField>
+
+<ResponseField name="setCursor" type="(position: number) => void">
+  Set the cursor position programmatically.
+
+  ```typescript
+  input.setCursor(0); // Move to start
+  input.setCursor(input.getValue().length); // Move to end
+  ```
+</ResponseField>
+
+<ResponseField name="setMaxLength" type="(max: number) => void">
+  Set or update the maximum character limit.
+
+  ```typescript
+  input.setMaxLength(50);
+  ```
+</ResponseField>
+
+<ResponseField name="setMask" type="(char: string) => void">
+  Set the masking character for password input.
+
+  ```typescript
+  input.setMask("*");
+  ```
+</ResponseField>
+
+<ResponseField name="clearMask" type="() => void">
+  Remove character masking, displaying plain text.
+
+  ```typescript
+  input.clearMask();
+  ```
+</ResponseField>
+
+### Inherited Methods
+
+Input inherits all methods from the [Widget](/api/widget) base class, including:
+
+- `setFocusable(focusable)` — Make the input focusable
+- `focus()` — Programmatically focus the input
+- `setVisible(visible)` — Show or hide the input
+- `destroy()` — Destroy this widget
+
+See the [Widget API documentation](/api/widget) for the complete list.
+
+## Events
+
+Input widgets emit the following events:
+
+### `change`
+
+Fired when the input value changes (on each keystroke).
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === input.handle) {
+    const currentValue = input.getValue();
+    console.log("Current input:", currentValue);
+  }
+}
+```
+
+### `submit`
+
+Fired when the user presses Enter.
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === input.handle) {
+    const value = input.getValue();
+    console.log("Submitted:", value);
+  }
+}
+```
+
+## Usage Examples
+
+### Basic Input
+
+```typescript
+const input = new Input({
+  width: 30,
+  height: 3,
+  border: "rounded",
+  fg: "white"
+});
+input.setFocusable(true);
+input.focus();
+```
+
+### Password Input
+
+```typescript
+const password = new Input({
+  width: 30,
+  height: 3,
+  border: "single",
+  mask: "*",
+  maxLength: 64
+});
+password.setFocusable(true);
+```
+
+### From Demo Example
+
+```typescript
+const input = new Input({
+  width: 30,
+  height: 3,
+  border: "rounded",
+  fg: "white",
+  maxLength: 40,
+});
+input.setFocusable(true);
+input.focus();
+
+// Event handling
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === input.handle) {
+    const value = input.getValue();
+    statusBar.setContent(`Submitted input: "${value}"`);
+  }
+}
+```
+
+### Form Field with Label
+
+```typescript
+const row = new Box({ flexDirection: "row", gap: 2 });
+
+const label = new Text({ content: "Name:", bold: true, fg: "green" });
+label.setWidth(6);
+label.setHeight(3);
+
+const input = new Input({
+  width: 30,
+  height: 3,
+  border: "rounded",
+  maxLength: 50
+});
+input.setFocusable(true);
+
+row.append(label);
+row.append(input);
+```
+
+### Dynamic Validation
+
+```typescript
+const emailInput = new Input({
+  width: 40,
+  height: 3,
+  border: "single"
+});
+emailInput.setFocusable(true);
+
+const validationText = new Text({ fg: "red" });
+
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === emailInput.handle) {
+    const value = emailInput.getValue();
+    if (value.includes("@")) {
+      validationText.setContent("✓ Valid email");
+      validationText.setForeground("green");
+    } else {
+      validationText.setContent("Please enter a valid email");
+      validationText.setForeground("red");
+    }
+  }
+}
+```
+
+## JSX Usage
+
+```tsx
+import { render } from "kraken-tui";
+import { jsx } from "kraken-tui/jsx-runtime";
+
+const tree = jsx("Input", {
+  width: 30,
+  height: 3,
+  border: "rounded",
+  fg: "#cdd6f4",
+  bg: "#1e1e2e",
+  maxLength: 40,
+  focusable: true,
+  ref: (widget) => {
+    inputWidget = widget;
+    widget.focus();
+  }
+});
+
+const root = render(tree, app);
+```
+
+## Common Patterns
+
+### Login Form
+
+```typescript
+const form = new Box({
+  flexDirection: "column",
+  gap: 1,
+  padding: 2,
+  border: "rounded"
+});
+
+const usernameInput = new Input({
+  width: 40,
+  height: 3,
+  border: "single",
+  maxLength: 32
+});
+usernameInput.setFocusable(true);
+
+const passwordInput = new Input({
+  width: 40,
+  height: 3,
+  border: "single",
+  mask: "*",
+  maxLength: 64
+});
+passwordInput.setFocusable(true);
+
+form.append(new Text({ content: "Username:", bold: true }));
+form.append(usernameInput);
+form.append(new Text({ content: "Password:", bold: true }));
+form.append(passwordInput);
+```
+
+### Search Field
+
+```typescript
+const search = new Input({
+  width: "100%",
+  height: 3,
+  border: "single",
+  fg: "white"
+});
+search.setFocusable(true);
+
+const results = new Box({ width: "100%" });
+
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === search.handle) {
+    const query = search.getValue();
+    // Update results based on query
+    updateSearchResults(results, query);
+  }
+}
+```
+
+## Best Practices
+
+- Always call `setFocusable(true)` to enable keyboard input
+- Set explicit `width` for consistent layout
+- Use `height: 3` when adding borders for proper display
+- Set `maxLength` to prevent unexpectedly long input
+- Use `mask` for password and sensitive fields
+- Handle both `change` (real-time) and `submit` (final) events
+- Provide visual feedback (colors, borders) for focus state
+- Combine with labels for clear field identification
+- Clear input after submission if needed: `input.setValue("")`
+
+## Keyboard Controls
+
+When focused, Input supports:
+
+- **Typing** — Insert characters at cursor
+- **Backspace** — Delete character before cursor
+- **Delete** — Delete character at cursor
+- **Left/Right arrows** — Move cursor
+- **Home/End** — Jump to start/end
+- **Enter** — Emit `submit` event
+- **Tab** — Move to next focusable widget
+
+## See Also
+
+- [TextArea](/api/widgets/textarea) — Multi-line text input
+- [Widget Base Class](/api/widget) — Inherited methods and properties
+- [Events Guide](/concepts/events) — Event handling patterns
+- [Focus Management](/api/widget#focus) — Controlling focus

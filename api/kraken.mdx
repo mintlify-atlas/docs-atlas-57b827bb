@@ -1,0 +1,455 @@
+---
+title: Kraken
+description: Main application class for managing TUI lifecycle and event loop
+---
+
+The `Kraken` class is the main entry point for Kraken TUI applications. It manages the global TUI context, terminal state, and provides the core application API.
+
+## Initialization
+
+### init()
+
+Initialize the TUI system. Enters alternate screen, raw mode, and mouse capture.
+
+```typescript
+static init(): Kraken
+```
+
+**Returns:** A new `Kraken` instance.
+
+**Example:**
+```typescript
+import { Kraken } from "kraken-tui";
+
+const app = Kraken.init();
+```
+
+### initHeadless()
+
+Initialize the TUI system in headless mode (no terminal needed). Useful for testing.
+
+```typescript
+static initHeadless(width: number, height: number): Kraken
+```
+
+<ParamField path="width" type="number" required>
+  Terminal width in cells
+</ParamField>
+
+<ParamField path="height" type="number" required>
+  Terminal height in cells
+</ParamField>
+
+**Returns:** A new `Kraken` instance in headless mode.
+
+## Lifecycle Management
+
+### shutdown()
+
+Shut down the TUI system and restore terminal state. Always call this before exiting your application.
+
+```typescript
+shutdown(): void
+```
+
+**Example:**
+```typescript
+const app = Kraken.init();
+// ... your application logic
+app.shutdown();
+```
+
+### setRoot()
+
+Set the root widget of the composition tree.
+
+```typescript
+setRoot(widget: Widget): void
+```
+
+<ParamField path="widget" type="Widget" required>
+  The root widget to display
+</ParamField>
+
+**Example:**
+```typescript
+import { Kraken, Box, Text } from "kraken-tui";
+
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+const text = new Text({ content: "Hello, World!" });
+root.append(text);
+
+app.setRoot(root);
+```
+
+## Event Loop
+
+### run()
+
+Run the application event loop. Resolves when `stop()` is called.
+
+```typescript
+async run(options?: RunOptions): Promise<void>
+```
+
+<ParamField path="options" type="RunOptions">
+  Event loop configuration options
+</ParamField>
+
+<ParamField path="options.mode" type="'onChange' | 'continuous'">
+  Loop mode. `"onChange"` renders only when work exists (default). `"continuous"` runs at fixed fps.
+</ParamField>
+
+<ParamField path="options.fps" type="number">
+  FPS target for continuous mode or animation bursts in onChange mode. Default: 60.
+</ParamField>
+
+<ParamField path="options.idleTimeout" type="number">
+  Input poll timeout (ms) when idle in onChange mode. Default: 100.
+</ParamField>
+
+<ParamField path="options.onEvent" type="(event: KrakenEvent) => void">
+  Called for each drained event.
+</ParamField>
+
+<ParamField path="options.onTick" type="() => void">
+  Called each tick after events are drained, before render.
+</ParamField>
+
+<ParamField path="options.debugOverlay" type="boolean">
+  Enable debug overlay (wires setDebug).
+</ParamField>
+
+<ParamField path="options.disableJsxDispatch" type="boolean">
+  Disable automatic dispatch to JSX event handler props. Default: false.
+</ParamField>
+
+**Example:**
+```typescript
+await app.run({
+  mode: "onChange",
+  onEvent: (event) => {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      app.stop();
+    }
+  },
+});
+```
+
+### stop()
+
+Signal the run loop to stop after the current tick.
+
+```typescript
+stop(): void
+```
+
+### Manual Event Loop
+
+For more control, you can manually implement the event loop:
+
+#### readInput()
+
+Read terminal input and buffer events.
+
+```typescript
+readInput(timeoutMs?: number): number
+```
+
+<ParamField path="timeoutMs" type="number">
+  Timeout in milliseconds. 0 = non-blocking, >0 = wait up to N ms for first input. Default: 0.
+</ParamField>
+
+**Returns:** Number of events buffered.
+
+#### drainEvents()
+
+Drain all buffered events.
+
+```typescript
+drainEvents(): KrakenEvent[]
+```
+
+**Returns:** Array of all buffered events.
+
+#### render()
+
+Execute the full render pipeline: layout → diff → terminal I/O.
+
+```typescript
+render(): void
+```
+
+**Example (Manual Loop):**
+```typescript
+import { Kraken, Box, Text, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+app.setRoot(root);
+
+let running = true;
+
+while (running) {
+  // Read terminal input with 16ms timeout (~60fps)
+  app.readInput(16);
+
+  // Drain and process all buffered events
+  const events = app.drainEvents();
+  for (const event of events) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+  }
+
+  if (!running) break;
+
+  // Render the frame
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Terminal Information
+
+### getTerminalSize()
+
+Get the current terminal dimensions.
+
+```typescript
+getTerminalSize(): { width: number; height: number }
+```
+
+**Returns:** Object with `width` and `height` in cells.
+
+## Widget Management
+
+### setId()
+
+Register a developer-assigned ID for a widget.
+
+```typescript
+setId(id: string, widget: Widget): void
+```
+
+<ParamField path="id" type="string" required>
+  Developer-assigned identifier
+</ParamField>
+
+<ParamField path="widget" type="Widget" required>
+  Widget to register
+</ParamField>
+
+### getHandle()
+
+Get a widget handle by developer-assigned ID.
+
+```typescript
+getHandle(id: string): number | undefined
+```
+
+<ParamField path="id" type="string" required>
+  Developer-assigned identifier
+</ParamField>
+
+**Returns:** Widget handle, or `undefined` if not found.
+
+**Example:**
+```typescript
+const input = new Input({ width: 30 });
+app.setId("main-input", input);
+
+// Later...
+const handle = app.getHandle("main-input");
+```
+
+## Focus Management
+
+### getFocused()
+
+Get the currently focused widget handle.
+
+```typescript
+getFocused(): number
+```
+
+**Returns:** Widget handle, or 0 if nothing is focused.
+
+### focusNext()
+
+Advance focus to the next focusable widget.
+
+```typescript
+focusNext(): void
+```
+
+### focusPrev()
+
+Move focus to the previous focusable widget.
+
+```typescript
+focusPrev(): void
+```
+
+## Theme Management
+
+### switchTheme()
+
+Apply a theme to the current root. Shorthand for `theme.applyTo(root)`.
+
+```typescript
+switchTheme(theme: Theme): void
+```
+
+<ParamField path="theme" type="Theme" required>
+  Theme to apply
+</ParamField>
+
+**Example:**
+```typescript
+import { Kraken, Theme } from "kraken-tui";
+
+const app = Kraken.init();
+const theme = Theme.dark();
+app.switchTheme(theme);
+```
+
+## Animation
+
+### chainAnimation()
+
+Chain animation B to start when animation A completes. Cancelling A prevents B from auto-starting.
+
+```typescript
+chainAnimation(afterAnim: number, nextAnim: number): void
+```
+
+<ParamField path="afterAnim" type="number" required>
+  Handle of the first animation
+</ParamField>
+
+<ParamField path="nextAnim" type="number" required>
+  Handle of the animation to start after the first completes
+</ParamField>
+
+### Choreography
+
+Create complex animation sequences with precise timing control.
+
+#### createChoreoGroup()
+
+Create a choreography animation group.
+
+```typescript
+createChoreoGroup(): number
+```
+
+**Returns:** Choreography group handle.
+
+#### choreoAdd()
+
+Add an animation to a choreography group at an absolute timeline offset.
+
+```typescript
+choreoAdd(group: number, animationHandle: number, startAtMs: number): void
+```
+
+<ParamField path="group" type="number" required>
+  Choreography group handle
+</ParamField>
+
+<ParamField path="animationHandle" type="number" required>
+  Animation to add to the group
+</ParamField>
+
+<ParamField path="startAtMs" type="number" required>
+  Timeline offset in milliseconds when this animation should start
+</ParamField>
+
+#### startChoreo()
+
+Start a choreography group timeline.
+
+```typescript
+startChoreo(group: number): void
+```
+
+<ParamField path="group" type="number" required>
+  Choreography group handle
+</ParamField>
+
+#### cancelChoreo()
+
+Cancel a choreography group.
+
+```typescript
+cancelChoreo(group: number): void
+```
+
+<ParamField path="group" type="number" required>
+  Choreography group handle
+</ParamField>
+
+#### destroyChoreoGroup()
+
+Destroy a choreography group handle.
+
+```typescript
+destroyChoreoGroup(group: number): void
+```
+
+<ParamField path="group" type="number" required>
+  Choreography group handle
+</ParamField>
+
+**Example:**
+```typescript
+const group = app.createChoreoGroup();
+const anim1 = widget1.animate({ property: "opacity", target: 1, duration: 300 });
+const anim2 = widget2.animate({ property: "opacity", target: 1, duration: 300 });
+
+app.choreoAdd(group, anim1, 0);     // Start immediately
+app.choreoAdd(group, anim2, 150);   // Start 150ms later
+app.startChoreo(group);
+```
+
+## Debugging
+
+### setDebug()
+
+Enable or disable debug logging to stderr.
+
+```typescript
+setDebug(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether to enable debug logging
+</ParamField>
+
+### getPerfCounter()
+
+Query a performance counter.
+
+```typescript
+getPerfCounter(id: number): bigint
+```
+
+<ParamField path="id" type="number" required>
+  Performance counter ID
+</ParamField>
+
+**Returns:** Performance counter value as a BigInt.
+
+### getNodeCount()
+
+Get the total node count in the widget tree.
+
+```typescript
+getNodeCount(): number
+```
+
+**Returns:** Total number of nodes.

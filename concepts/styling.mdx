@@ -1,0 +1,497 @@
+---
+title: "Styling"
+description: "Color system, text decoration, and visual styling"
+---
+
+## Overview
+
+Kraken TUI provides a rich styling system for visual customization. All styling is applied via widget methods or constructor properties, and resolved entirely in the Native Core.
+
+<Info>
+Styles are encoded efficiently as `u32` values and cell attribute bitflags, minimizing FFI overhead and memory footprint.
+</Info>
+
+## Color System
+
+Kraken TUI supports three color modes with automatic terminal capability detection:
+
+### Color Formats
+
+```typescript
+// Truecolor (24-bit RGB)
+widget.setForeground("#FF0000");  // Red
+widget.setBackground("#00FF00");  // Green
+
+// Named colors (ANSI)
+widget.setForeground("red");
+widget.setForeground("bright-cyan");
+
+// 256-color palette
+widget.setForeground(196);  // Bright red
+widget.setBackground("231"); // White
+
+// Default (terminal default)
+widget.setForeground("default");
+widget.setForeground(0);
+```
+
+### Color Encoding (u32)
+
+Colors are encoded as 32-bit integers:
+
+- **Bits 31-24:** Mode tag
+  - `0x00` = Default (terminal default)
+  - `0x01` = RGB truecolor (`0xRRGGBB`)
+  - `0x02` = Indexed (256-color palette)
+- **Bits 23-0:** Color data
+
+**Examples:**
+
+```
+0x00000000 → Default
+0x01FF0000 → RGB red (#FF0000)
+0x020000C4 → 256-color index 196
+```
+
+### Named Colors
+
+Supported named colors map to ANSI indices:
+
+```typescript
+const colors = [
+  "black", "red", "green", "yellow",
+  "blue", "magenta", "cyan", "white",
+  "bright-black", "bright-red", "bright-green", "bright-yellow",
+  "bright-blue", "bright-magenta", "bright-cyan", "bright-white",
+];
+```
+
+### Graceful Degradation
+
+Colors automatically degrade based on terminal capabilities:
+
+```
+Truecolor → 256-color → 16-color → Monochrome
+```
+
+<Note>
+The Native Core queries terminal capabilities at initialization. Rendering automatically adapts without developer intervention.
+</Note>
+
+## Text Decoration
+
+Text attributes are applied via boolean flags:
+
+```typescript
+text.setBold(true);
+text.setItalic(true);
+text.setUnderline(true);
+```
+
+**Cell Attribute Bitflags:**
+
+```rust
+pub struct CellAttrs: u8 {
+    const BOLD          = 0b0000_0001;
+    const ITALIC        = 0b0000_0010;
+    const UNDERLINE     = 0b0000_0100;
+    const STRIKETHROUGH = 0b0000_1000;
+}
+```
+
+**Example: Styled Heading**
+
+```typescript
+const heading = new Text({
+  content: "Welcome to Kraken TUI",
+  bold: true,
+  fg: "cyan",
+  height: 1,
+});
+```
+
+## Border Styles
+
+Containers can have visual borders:
+
+```typescript
+box.setBorderStyle("rounded");
+```
+
+**Border Styles:**
+
+| Style | Characters | Example |
+|-------|------------|----------|
+| `"none"` | — | No border |
+| `"single"` | `─│┌┐└┘` | `┌─────┐` |
+| `"double"` | `═║╔╗╚╝` | `╔═════╗` |
+| `"rounded"` | `─│╭╮╰╯` | `╭─────╮` |
+| `"bold"` | `━┃┏┓┗┛` | `┏━━━━━┓` |
+
+**Border Colors:**
+
+```typescript
+box.setBorderStyle("rounded");
+box.setForeground("#6c7086"); // Border color
+```
+
+## Opacity
+
+Opacity controls visual transparency (useful for animations):
+
+```typescript
+widget.setOpacity(0.5); // 50% opacity
+```
+
+**Range:** `0.0` (fully transparent) to `1.0` (fully opaque)
+
+<Warning>
+Opacity is a **visual-only** property. It doesn't affect layout or hit-testing.
+</Warning>
+
+## Style Precedence
+
+Styles are resolved in the following precedence order:
+
+1. **Explicit widget styles** (highest priority)
+2. **Theme node-type defaults** (per-widget-type overrides)
+3. **Theme global defaults**
+4. **System defaults** (lowest priority)
+
+### Explicit Styles
+
+```typescript
+const text = new Text({
+  content: "Hello",
+  fg: "#00FF00", // Explicit foreground
+});
+```
+
+### Theme Defaults
+
+```typescript
+import { Theme } from "kraken-tui";
+
+const theme = Theme.create();
+theme.setForeground("#cdd6f4");    // Global default
+theme.setTypeColor("text", "fg", "#89b4fa"); // Text-specific override
+
+theme.applyTo(root); // Apply to widget subtree
+```
+
+**Precedence Example:**
+
+```typescript
+const theme = Theme.create();
+theme.setForeground("white");         // 1. Global default
+theme.setTypeColor("text", "fg", "cyan"); // 2. Text override
+
+const text = new Text({
+  content: "Hello",
+  fg: "red",                          // 3. Explicit (wins)
+});
+
+theme.applyTo(root);
+// Result: Text is red (explicit wins)
+```
+
+## Theming
+
+Themes are collections of style defaults:
+
+### Built-in Themes
+
+```typescript
+import { Theme } from "kraken-tui";
+
+app.switchTheme(Theme.DARK);  // Built-in dark theme
+app.switchTheme(Theme.LIGHT); // Built-in light theme
+```
+
+### Custom Themes
+
+```typescript
+const theme = Theme.create();
+
+// Global defaults
+theme.setForeground("#cdd6f4");
+theme.setBackground("#1e1e2e");
+theme.setBorderColor("#6c7086");
+theme.setBold(false);
+
+// Per-node-type overrides
+theme.setTypeColor("text", "fg", "#89b4fa");
+theme.setTypeColor("input", "bg", "#313244");
+theme.setTypeBorderStyle("box", "rounded");
+theme.setTypeOpacity("scrollbox", 0.9);
+
+theme.applyTo(root);
+```
+
+### Runtime Theme Switching
+
+```typescript
+let currentTheme = "dark";
+
+for (const event of app.drainEvents()) {
+  if (event.type === "key" && event.keyCode === KeyCode.T) {
+    currentTheme = currentTheme === "dark" ? "light" : "dark";
+    app.switchTheme(currentTheme === "dark" ? Theme.DARK : Theme.LIGHT);
+  }
+}
+```
+
+<Tip>
+Theme switching is **instant** — no widget tree rebuild required. Only dirty flags are set.
+</Tip>
+
+## Style Mask
+
+Internally, styles use a mask to track which properties are explicitly set:
+
+```rust
+pub struct VisualStyle {
+    pub fg_color: u32,
+    pub bg_color: u32,
+    pub border_color: u32,
+    pub border_style: BorderStyle,
+    pub attrs: CellAttrs,
+    pub opacity: f32,
+    pub style_mask: u8,  // Tracks which fields are set
+}
+```
+
+**Mask Bits:**
+
+```
+Bit 0: Foreground color set
+Bit 1: Background color set
+Bit 2: Border color set
+Bit 3: Border style set
+Bit 4: Attributes set
+Bit 5: Opacity set
+```
+
+This allows themes to fill in unset properties without overwriting explicit styles.
+
+## Styling Examples
+
+### Styled Card Component
+
+```typescript
+function Card({ title, content }: { title: string; content: string }) {
+  const card = new Box({
+    border: "rounded",
+    padding: 1,
+    gap: 1,
+    bg: "#1e1e2e",
+    fg: "#6c7086", // Border color
+  });
+
+  const titleText = new Text({
+    content: title,
+    bold: true,
+    fg: "#89b4fa",
+  });
+
+  const contentText = new Text({
+    content,
+    fg: "#cdd6f4",
+  });
+
+  card.append(titleText);
+  card.append(contentText);
+
+  return card;
+}
+```
+
+### Status Indicator
+
+```typescript
+function StatusBadge(status: "success" | "error" | "warning") {
+  const colors = {
+    success: { fg: "#a6e3a1", bg: "#1e1e2e" },
+    error: { fg: "#f38ba8", bg: "#1e1e2e" },
+    warning: { fg: "#f9e2af", bg: "#1e1e2e" },
+  };
+
+  const badge = new Text({
+    content: ` ${status.toUpperCase()} `,
+    bold: true,
+    fg: colors[status].fg,
+    bg: colors[status].bg,
+    border: "rounded",
+  });
+
+  return badge;
+}
+```
+
+### Syntax-Highlighted Code
+
+```typescript
+const codeBlock = new Text({
+  content: `function hello() {\n  console.log("Hello!");\n}`,
+  format: "code",
+  language: "javascript",
+  width: 50,
+  height: 5,
+});
+```
+
+<Note>
+Syntax highlighting uses the Syntect library with built-in theme support. Colors are applied automatically.
+</Note>
+
+### Markdown Rendering
+
+```typescript
+const markdown = new Text({
+  content: `# Heading\n\n**Bold** and *italic* text.\n\n- List item 1\n- List item 2`,
+  format: "markdown",
+  fg: "cyan",
+  width: 60,
+  height: 10,
+});
+```
+
+**Markdown Features:**
+- Headings (`#`, `##`, `###`)
+- Bold (`**text**`)
+- Italic (`*text*`)
+- Lists (`-`, `*`, `1.`)
+- Code (`` `code` ``)
+
+## Animation and Styling
+
+Styles can be animated over time:
+
+```typescript
+// Fade in
+widget.setOpacity(0);
+widget.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 300,
+  easing: "easeOut",
+});
+
+// Color transition
+widget.animate({
+  property: "fgColor",
+  target: "#89b4fa",
+  duration: 500,
+  easing: "easeInOut",
+});
+```
+
+**Animatable Style Properties:**
+- `opacity`
+- `fgColor`
+- `bgColor`
+- `borderColor`
+
+See the [Animation guide](/guides/animation) for details.
+
+## Performance Considerations
+
+### Style Resolution Cost
+
+Style resolution happens during rendering:
+
+1. Check explicit widget styles (O(1) mask check)
+2. Query theme node-type defaults (O(1) HashMap lookup)
+3. Apply theme global defaults (O(1))
+
+**Result:** Constant-time style resolution per widget.
+
+### Color Encoding Efficiency
+
+Colors are encoded as `u32` values:
+- **Memory:** 4 bytes per color
+- **FFI:** Single integer parameter (no string parsing)
+- **Rendering:** Direct mapping to terminal escape sequences
+
+### Dirty Flags
+
+Style changes set dirty flags automatically:
+
+```typescript
+text.setForeground("red");
+// 1. Style mask updated
+// 2. Dirty flag set on node
+// 3. Dirty flag propagated to ancestors
+// Next render(): Only dirty nodes recomputed
+```
+
+## Common Styling Patterns
+
+### Dark/Light Theme Toggle
+
+```typescript
+const darkTheme = Theme.create();
+darkTheme.setForeground("#cdd6f4");
+darkTheme.setBackground("#1e1e2e");
+
+const lightTheme = Theme.create();
+lightTheme.setForeground("#4c4f69");
+lightTheme.setBackground("#eff1f5");
+
+let dark = true;
+for (const event of app.drainEvents()) {
+  if (event.type === "key" && event.keyCode === KeyCode.T) {
+    dark = !dark;
+    app.switchTheme(dark ? darkTheme : lightTheme);
+  }
+}
+```
+
+### Focus Highlighting
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "focus") {
+    // Get previously focused widget
+    const oldWidget = getWidgetByHandle(event.fromHandle);
+    oldWidget?.setBorderStyle("single");
+
+    // Highlight newly focused widget
+    const newWidget = getWidgetByHandle(event.toHandle);
+    newWidget?.setBorderStyle("bold");
+    newWidget?.setForeground("#89b4fa");
+  }
+}
+```
+
+### Status Colors
+
+```typescript
+function setStatus(text: Text, level: "info" | "warn" | "error") {
+  const styles = {
+    info: { fg: "#89b4fa", bold: false },
+    warn: { fg: "#f9e2af", bold: true },
+    error: { fg: "#f38ba8", bold: true },
+  };
+
+  text.setForeground(styles[level].fg);
+  text.setBold(styles[level].bold);
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Widgets" icon="grid" href="/concepts/widgets">
+    Explore widget types and composition
+  </Card>
+  <Card title="Layout" icon="table-layout" href="/concepts/layout">
+    Learn about Flexbox layout
+  </Card>
+  <Card title="Events" icon="bolt" href="/concepts/events">
+    Handle user interactions
+  </Card>
+  <Card title="Theming" icon="paintbrush" href="/guides/theming">
+    Advanced theming techniques
+  </Card>
+</CardGroup>

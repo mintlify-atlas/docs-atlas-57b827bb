@@ -1,0 +1,358 @@
+---
+title: Easing Functions
+description: Animation timing curves and the Easing enum in Kraken TUI
+---
+
+## Overview
+
+Easing functions control the timing curve of animations, determining how values interpolate from start to target. Kraken TUI supports eight easing functions.
+
+## Easing Enum
+
+From `animation-constants.ts` and `types.rs`:
+
+```typescript
+export const Easing = {
+  Linear: 0,
+  EaseIn: 1,
+  EaseOut: 2,
+  EaseInOut: 3,
+  CubicIn: 4,
+  CubicOut: 5,
+  Elastic: 6,
+  Bounce: 7,
+} as const;
+```
+
+```rust
+#[repr(u8)]
+pub enum Easing {
+    Linear = 0,
+    EaseIn = 1,
+    EaseOut = 2,
+    EaseInOut = 3,
+    CubicIn = 4,
+    CubicOut = 5,
+    Elastic = 6,
+    Bounce = 7,
+}
+```
+
+## Easing Functions
+
+| Function | Enum Value | Curve Type | Description |
+|----------|------------|------------|-------------|
+| `linear` | 0 | Constant rate | No acceleration, constant speed |
+| `easeIn` | 1 | Quadratic ease-in | Slow start, accelerates |
+| `easeOut` | 2 | Quadratic ease-out | Fast start, decelerates |
+| `easeInOut` | 3 | Quadratic ease-in-out | Slow start and end, fast middle |
+| `cubicIn` | 4 | Cubic ease-in | Stronger acceleration than easeIn |
+| `cubicOut` | 5 | Cubic ease-out | Stronger deceleration than easeOut |
+| `elastic` | 6 | Spring overshoot | Overshoots target with spring effect |
+| `bounce` | 7 | Bouncing effect | Bounces at target like a ball |
+
+## Usage
+
+Specify easing in the `animate()` options:
+
+```typescript
+widget.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 500,
+  easing: "easeInOut",  // Optional, defaults to "linear"
+});
+```
+
+## Linear
+
+Constant rate of change, no acceleration:
+
+```typescript
+box.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 300,
+  easing: "linear",
+});
+```
+
+**Use cases:**
+- Simple fades
+- Mechanical movements
+- Default fallback
+
+## EaseIn
+
+Quadratic ease-in (`t²`). Starts slow, accelerates toward target:
+
+```typescript
+box.animate({
+  property: "positionX",
+  target: 50,
+  duration: 500,
+  easing: "easeIn",
+});
+```
+
+**Use cases:**
+- Objects accelerating into view
+- Gravity-like effects
+- Dropping elements
+
+## EaseOut
+
+Quadratic ease-out (`1 - (1 - t)²`). Starts fast, decelerates at target:
+
+```typescript
+box.animate({
+  property: "positionY",
+  target: 20,
+  duration: 400,
+  easing: "easeOut",
+});
+```
+
+**Use cases:**
+- Smooth stops
+- Elements settling into place
+- Deceleration effects
+
+## EaseInOut
+
+Quadratic ease-in-out. Slow start and end, fast in the middle:
+
+```typescript
+box.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 600,
+  easing: "easeInOut",
+});
+```
+
+**Use cases:**
+- Natural-feeling transitions
+- Polished UI animations
+- General-purpose easing
+
+## CubicIn
+
+Cubic ease-in (`t³`). Stronger acceleration than `easeIn`:
+
+```typescript
+box.animate({
+  property: "fgColor",
+  target: "#FF0000",
+  duration: 800,
+  easing: "cubicIn",
+});
+```
+
+**Use cases:**
+- Dramatic entrances
+- Strong acceleration effects
+- High-energy animations
+
+## CubicOut
+
+Cubic ease-out (`1 - (1 - t)³`). Stronger deceleration than `easeOut`:
+
+```typescript
+box.animate({
+  property: "bgColor",
+  target: "#00FF00",
+  duration: 700,
+  easing: "cubicOut",
+});
+```
+
+**Use cases:**
+- Smooth, pronounced stops
+- Elements "snapping" into place
+- High-quality UI transitions
+
+## Elastic
+
+Spring-like overshoot with damping. Overshoots target and oscillates:
+
+```typescript
+box.animate({
+  property: "positionX",
+  target: 30,
+  duration: 1000,
+  easing: "elastic",
+});
+```
+
+**Use cases:**
+- Playful, bouncy effects
+- Attention-grabbing animations
+- Spring physics simulation
+- Interactive feedback
+
+**Note:** Elastic overshoots the target value temporarily. For opacity, this can create interesting visual effects.
+
+## Bounce
+
+Bouncing ball effect at the target. Simulates gravity and rebound:
+
+```typescript
+box.animate({
+  property: "positionY",
+  target: 40,
+  duration: 800,
+  easing: "bounce",
+});
+```
+
+**Use cases:**
+- Dropping/falling effects
+- Playful UI elements
+- Physical simulation
+- Landing animations
+
+## Visual Comparison
+
+Here's how different easing functions behave over time:
+
+```typescript
+const duration = 1000;
+const target = 100;
+
+const easings = [
+  "linear",
+  "easeIn",
+  "easeOut",
+  "easeInOut",
+  "cubicIn",
+  "cubicOut",
+  "elastic",
+  "bounce",
+];
+
+for (let i = 0; i < easings.length; i++) {
+  const box = new Box({ width: 10, height: 3 });
+  box.animate({
+    property: "positionX",
+    target: target,
+    duration: duration,
+    easing: easings[i] as any,
+  });
+}
+```
+
+## Choosing the Right Easing
+
+| Animation Type | Recommended Easing | Reason |
+|----------------|-------------------|--------|
+| Fade in | `easeInOut`, `easeOut` | Smooth, natural appearance |
+| Fade out | `easeIn`, `easeInOut` | Gentle disappearance |
+| Slide in | `easeOut`, `cubicOut` | Smooth deceleration at rest |
+| Slide out | `easeIn`, `cubicIn` | Accelerates off-screen |
+| Color change | `easeInOut`, `linear` | Even transition, no jarring stops |
+| Attention effect | `elastic`, `bounce` | Eye-catching overshoot |
+| Loading spinner | `linear` | Consistent, predictable motion |
+| Button press | `easeOut` | Quick response, smooth settle |
+| Modal appearance | `easeOut`, `elastic` | Dramatic entrance |
+| Position offset | `easeInOut`, `cubicOut` | Natural movement |
+
+## Complete Example
+
+```typescript
+import { Kraken, Box, Text } from "kraken-tui";
+
+const app = Kraken.init();
+
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  gap: 2,
+});
+
+// Demonstrate each easing function
+const easings = [
+  { name: "Linear", easing: "linear" },
+  { name: "Ease In", easing: "easeIn" },
+  { name: "Ease Out", easing: "easeOut" },
+  { name: "Ease In-Out", easing: "easeInOut" },
+  { name: "Cubic In", easing: "cubicIn" },
+  { name: "Cubic Out", easing: "cubicOut" },
+  { name: "Elastic", easing: "elastic" },
+  { name: "Bounce", easing: "bounce" },
+];
+
+for (const { name, easing } of easings) {
+  const row = new Box({
+    width: "100%",
+    height: 3,
+    flexDirection: "row",
+    alignItems: "center",
+  });
+
+  const label = new Text({ content: name, width: 15 });
+  const box = new Box({
+    width: 10,
+    height: 3,
+    border: "rounded",
+  });
+  box.setBackground("#89b4fa");
+
+  // Animate position with easing
+  box.animate({
+    property: "positionX",
+    target: 50,
+    duration: 2000,
+    easing: easing as any,
+    loop: true,
+  });
+
+  row.append(label);
+  row.append(box);
+  container.append(row);
+}
+
+app.setRoot(container);
+
+// Render loop
+let running = true;
+while (running) {
+  app.readInput(16);
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === 0x010E) {  // Escape
+      running = false;
+    }
+  }
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Implementation Notes
+
+- All easing functions operate on normalized time `t ∈ [0, 1]`
+- Elastic and bounce easings use multiple oscillations
+- Easing is applied during `render()` via delta-time advancement
+- The same easing can be used for any animatable property
+- Custom easing curves are not currently supported (use built-in functions)
+
+## Mathematical Definitions
+
+For reference, here are the mathematical formulas:
+
+- **Linear:** `t`
+- **EaseIn:** `t²`
+- **EaseOut:** `1 - (1 - t)²`
+- **EaseInOut:** `t < 0.5 ? 2t² : 1 - (-2t + 2)² / 2`
+- **CubicIn:** `t³`
+- **CubicOut:** `1 - (1 - t)³`
+- **Elastic:** Damped sine wave with exponential decay
+- **Bounce:** Piecewise function simulating multiple bounces
+
+## Related APIs
+
+- [Animation Properties](/api/animation/properties) - Animatable properties
+- [Widget.animate()](/api/core/widget#animate) - Animation method
+- [Built-in Animations](/api/core/widget#built-in-animations) - spinner, progress, pulse

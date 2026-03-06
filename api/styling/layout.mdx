@@ -1,0 +1,244 @@
+---
+title: Layout Properties
+description: Flexbox layout, dimensions, spacing, and positioning in Kraken TUI
+---
+
+## Overview
+
+Kraken TUI uses a flexbox-based layout system powered by [Taffy](https://github.com/DioxusLabs/taffy). Layout properties control widget size, spacing, and flex behavior.
+
+## Dimension Formats
+
+Dimensions (width, height) support three unit types:
+
+| Format | Unit Code | Description | Example |
+|--------|-----------|-------------|---------|
+| Auto | 0 | Automatic sizing | `"auto"` |
+| Cells | 1 | Fixed cell count | `50`, `"50"` |
+| Percent | 2 | Percentage of parent | `"100%"`, `"50%"` |
+
+### parseDimension() Function
+
+The `parseDimension()` function in `style.ts` converts dimension strings to `[value, unit]` tuples:
+
+```typescript
+import { parseDimension } from "kraken-tui/style";
+
+parseDimension("auto");     // → [0, 0]
+parseDimension(50);         // → [50, 1]
+parseDimension("50");       // → [50, 1]
+parseDimension("100%");     // → [100, 2]
+```
+
+## Width and Height
+
+Control widget dimensions:
+
+```typescript
+const box = new Box({});
+
+// Fixed size
+box.setWidth(40);
+box.setHeight(10);
+
+// Percentage
+box.setWidth("100%");
+box.setHeight("50%");
+
+// Auto-sizing
+box.setWidth("auto");
+box.setHeight("auto");
+```
+
+## Padding and Margin
+
+Edge spacing follows CSS-style edge order (top, right, bottom, left):
+
+### Padding (Inner Spacing)
+
+```typescript
+const box = new Box({});
+
+// All edges equal
+box.setPadding(1, 1, 1, 1);
+
+// Vertical and horizontal
+box.setPadding(2, 4, 2, 4);  // 2 cells top/bottom, 4 cells left/right
+
+// Individual edges
+box.setPadding(1, 2, 3, 4);  // top: 1, right: 2, bottom: 3, left: 4
+```
+
+### Margin (Outer Spacing)
+
+```typescript
+const box = new Box({});
+
+// Add space around widget
+box.setMargin(1, 1, 1, 1);
+
+// Asymmetric margins
+box.setMargin(0, 2, 1, 2);  // No top, 2 cells sides, 1 cell bottom
+```
+
+## Gap (Flexbox Spacing)
+
+Gap controls spacing between flex children:
+
+```typescript
+const container = new Box({ flexDirection: "row" });
+
+// Row gap, column gap
+container.setGap(1, 2);  // 1 cell between rows, 2 cells between columns
+
+// Equal spacing
+container.setGap(1, 1);
+```
+
+## Flex Direction
+
+Controls the main axis direction for flex children:
+
+| Value | Enum | Description |
+|-------|------|-------------|
+| `"row"` | 0 | Horizontal, left-to-right |
+| `"column"` | 1 | Vertical, top-to-bottom |
+| `"row-reverse"` | 2 | Horizontal, right-to-left |
+| `"column-reverse"` | 3 | Vertical, bottom-to-top |
+
+```typescript
+const box = new Box({ flexDirection: "column" });
+
+// Horizontal layout
+const row = new Box({ flexDirection: "row" });
+
+// Reverse order
+const reverseRow = new Box({ flexDirection: "row-reverse" });
+```
+
+## Justify Content
+
+Distributes children along the main axis:
+
+| Value | Enum | Description |
+|-------|------|-------------|
+| `"start"`, `"flex-start"` | 0 | Pack to start |
+| `"end"`, `"flex-end"` | 1 | Pack to end |
+| `"center"` | 2 | Center children |
+| `"space-between"` | 3 | Space between children |
+| `"space-around"` | 4 | Space around children |
+| `"space-evenly"` | 5 | Even space distribution |
+
+```typescript
+const box = new Box({
+  flexDirection: "row",
+  justifyContent: "center",
+});
+
+const footer = new Box({
+  flexDirection: "row",
+  justifyContent: "space-between",
+});
+```
+
+## Align Items
+
+Aligns children along the cross axis:
+
+| Value | Enum | Description |
+|-------|------|-------------|
+| `"stretch"` | 0 | Stretch to fill (default) |
+| `"start"`, `"flex-start"` | 1 | Align to start |
+| `"end"`, `"flex-end"` | 2 | Align to end |
+| `"center"` | 3 | Center alignment |
+| `"baseline"` | 4 | Baseline alignment |
+
+```typescript
+const box = new Box({
+  flexDirection: "row",
+  alignItems: "center",  // Vertically center in row
+});
+
+const col = new Box({
+  flexDirection: "column",
+  alignItems: "flex-start",  // Align to left
+});
+```
+
+## Complete Layout Example
+
+```typescript
+import { Kraken, Box, Text } from "kraken-tui";
+
+const app = Kraken.init();
+
+// Root container: full-screen column layout
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+// Header: centered text
+const header = new Box({
+  width: "100%",
+  height: 3,
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "center",
+});
+const title = new Text({ content: "Dashboard", bold: true });
+header.append(title);
+
+// Content row: two columns
+const content = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 2,
+});
+
+// Left sidebar: 30% width
+const sidebar = new Box({
+  width: "30%",
+  flexDirection: "column",
+  padding: 1,
+});
+
+// Main content: 70% width
+const main = new Box({
+  width: "70%",
+  flexDirection: "column",
+  padding: 1,
+});
+
+content.append(sidebar);
+content.append(main);
+
+// Footer: space-between layout
+const footer = new Box({
+  width: "100%",
+  height: 1,
+  flexDirection: "row",
+  justifyContent: "space-between",
+});
+
+const leftStatus = new Text({ content: "Connected" });
+const rightStatus = new Text({ content: "[Esc] Quit" });
+footer.append(leftStatus);
+footer.append(rightStatus);
+
+root.append(header);
+root.append(content);
+root.append(footer);
+
+app.setRoot(root);
+app.render();
+```
+
+## Related APIs
+
+- [Colors](/api/styling/colors) - Foreground and background colors
+- [Borders](/api/styling/borders) - Border styles
+- [Box Widget](/api/widgets/box) - Container widget with flex layout

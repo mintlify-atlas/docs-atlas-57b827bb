@@ -1,0 +1,524 @@
+---
+title: 'Components'
+description: 'JSX component patterns and prop interfaces'
+icon: 'puzzle-piece'
+---
+
+Kraken TUI supports functional components and intrinsic JSX elements for all built-in widgets. Components receive props (including `children`) and return VNodes.
+
+## Component Function Signature
+
+A component is a function that receives props and returns a VNode.
+
+```typescript
+type ComponentFunction = (props: Record<string, unknown>) => VNode
+```
+
+### Usage
+
+```tsx
+import { VNode } from 'kraken-tui';
+
+interface ButtonProps {
+  label: string;
+  onClick?: () => void;
+}
+
+function Button(props: ButtonProps): VNode {
+  return (
+    <Text
+      content={props.label}
+      border="rounded"
+      padding={1}
+      focusable
+      onKey={(e) => {
+        if (e.keyCode === KeyCode.Enter && props.onClick) {
+          props.onClick();
+        }
+      }}
+    />
+  );
+}
+
+// Usage
+<Button label="Submit" onClick={() => console.log('Clicked!')} />
+```
+
+---
+
+## VNode Structure
+
+The internal representation of a JSX element.
+
+```typescript
+interface VNode {
+  type: string | typeof Fragment | ComponentFunction;
+  props: Record<string, unknown>;
+  key: string | number | null;
+  children: VNode[];
+}
+```
+
+<ParamField path="type" type="string | Symbol | ComponentFunction">
+  - **String**: Intrinsic element name (`"Box"`, `"Text"`, etc.)
+  - **Symbol**: `Fragment` sentinel for child-only grouping
+  - **Function**: Component function to invoke
+</ParamField>
+
+<ParamField path="props" type="Record<string, unknown>">
+  Props passed to the element (excluding `children` and `key`).
+</ParamField>
+
+<ParamField path="key" type="string | number | null">
+  Optional key for reconciliation. Defaults to array index if not provided.
+</ParamField>
+
+<ParamField path="children" type="VNode[]">
+  Child VNodes. Always an array (empty if no children).
+</ParamField>
+
+---
+
+## Common Props
+
+All widgets inherit these base props.
+
+```typescript
+interface CommonProps extends EventHandlerProps {
+  key?: string | number;
+  ref?: (widget: Widget) => void;
+  width?: MaybeSignal<string | number>;
+  height?: MaybeSignal<string | number>;
+  padding?: MaybeSignal<number | [number, number, number, number]>;
+  margin?: MaybeSignal<number | [number, number, number, number]>;
+  gap?: MaybeSignal<number>;
+  fg?: MaybeSignal<string | number>;
+  bg?: MaybeSignal<string | number>;
+  bold?: MaybeSignal<boolean>;
+  italic?: MaybeSignal<boolean>;
+  underline?: MaybeSignal<boolean>;
+  border?: MaybeSignal<BorderStyle>;
+  opacity?: MaybeSignal<number>;
+  visible?: MaybeSignal<boolean>;
+  focusable?: MaybeSignal<boolean>;
+  // Accessibility (ADR-T23)
+  role?: MaybeSignal<AccessibilityRoleName>;
+  "aria-label"?: MaybeSignal<string>;
+  "aria-description"?: MaybeSignal<string>;
+}
+```
+
+### Layout Props
+
+<ParamField path="width" type="string | number">
+  Width in cells (number) or percentage ("50%") or "100%" for full width.
+</ParamField>
+
+<ParamField path="height" type="string | number">
+  Height in cells (number) or percentage ("50%").
+</ParamField>
+
+<ParamField path="padding" type="number | [number, number, number, number]">
+  Padding in cells. Single number for uniform padding, or `[top, right, bottom, left]`.
+</ParamField>
+
+<ParamField path="margin" type="number | [number, number, number, number]">
+  Margin in cells. Single number for uniform margin, or `[top, right, bottom, left]`.
+</ParamField>
+
+<ParamField path="gap" type="number">
+  Gap between children in flex layout (Box only).
+</ParamField>
+
+### Style Props
+
+<ParamField path="fg" type="string | number">
+  Foreground color. Hex string (`"#FF0000"`), named color (`"red"`), or 256-color code (196).
+</ParamField>
+
+<ParamField path="bg" type="string | number">
+  Background color.
+</ParamField>
+
+<ParamField path="bold" type="boolean">
+  Bold text.
+</ParamField>
+
+<ParamField path="italic" type="boolean">
+  Italic text.
+</ParamField>
+
+<ParamField path="underline" type="boolean">
+  Underlined text.
+</ParamField>
+
+<ParamField path="border" type="BorderStyle">
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, `"bold"`.
+</ParamField>
+
+<ParamField path="opacity" type="number">
+  Opacity (0.0 to 1.0).
+</ParamField>
+
+<ParamField path="visible" type="boolean">
+  Visibility flag. False hides the widget.
+</ParamField>
+
+<ParamField path="focusable" type="boolean">
+  Whether the widget can receive focus.
+</ParamField>
+
+### Accessibility Props
+
+<ParamField path="role" type="AccessibilityRoleName">
+  Accessibility role: `"button"`, `"checkbox"`, `"input"`, `"textarea"`, `"list"`, `"listitem"`, `"heading"`, `"region"`, `"status"`.
+</ParamField>
+
+<ParamField path="aria-label" type="string">
+  Accessible label for screen readers.
+</ParamField>
+
+<ParamField path="aria-description" type="string">
+  Accessible description for screen readers.
+</ParamField>
+
+---
+
+## Event Handler Props
+
+```typescript
+interface EventHandlerProps {
+  onKey?: EventHandler;
+  onMouse?: EventHandler;
+  onFocus?: EventHandler;
+  onChange?: EventHandler;
+  onSubmit?: EventHandler;
+  onAccessibility?: EventHandler;
+}
+
+type EventHandler = (event: KrakenEvent) => void
+```
+
+<ParamField path="onKey" type="(event: KrakenEvent) => void">
+  Fired when a key is pressed while the widget has focus.
+</ParamField>
+
+<ParamField path="onMouse" type="(event: KrakenEvent) => void">
+  Fired on mouse events (click, scroll).
+</ParamField>
+
+<ParamField path="onFocus" type="(event: KrakenEvent) => void">
+  Fired when focus changes (gained or lost).
+</ParamField>
+
+<ParamField path="onChange" type="(event: KrakenEvent) => void">
+  Fired when widget value changes (Input, Select, TextArea).
+</ParamField>
+
+<ParamField path="onSubmit" type="(event: KrakenEvent) => void">
+  Fired when Enter is pressed (Input, Select).
+</ParamField>
+
+<ParamField path="onAccessibility" type="(event: KrakenEvent) => void">
+  Fired when accessibility events occur (focus changes with role annotations).
+</ParamField>
+
+### Usage
+
+```tsx
+import { KeyCode } from 'kraken-tui';
+
+<Input
+  focusable
+  onKey={(e) => {
+    if (e.keyCode === KeyCode.Escape) {
+      console.log('Escape pressed');
+    }
+  }}
+  onChange={(e) => {
+    console.log('Input value changed');
+  }}
+  onSubmit={(e) => {
+    console.log('Form submitted');
+  }}
+/>
+```
+
+---
+
+## Widget-Specific Props
+
+### BoxProps
+
+```typescript
+interface BoxProps extends CommonProps {
+  flexDirection?: MaybeSignal<string>;
+  justifyContent?: MaybeSignal<string>;
+  alignItems?: MaybeSignal<string>;
+  children?: VNode | VNode[];
+}
+```
+
+<ParamField path="flexDirection" type="string">
+  Flex direction: `"row"`, `"column"`, `"row-reverse"`, `"column-reverse"`.
+</ParamField>
+
+<ParamField path="justifyContent" type="string">
+  Main axis alignment: `"start"`, `"center"`, `"end"`, `"space-between"`, `"space-around"`, `"space-evenly"`.
+</ParamField>
+
+<ParamField path="alignItems" type="string">
+  Cross axis alignment: `"start"`, `"center"`, `"end"`, `"stretch"`.
+</ParamField>
+
+<ParamField path="children" type="VNode | VNode[]">
+  Child elements.
+</ParamField>
+
+### TextProps
+
+```typescript
+interface TextProps extends CommonProps {
+  content?: MaybeSignal<string>;
+  format?: ContentFormat;
+  language?: string;
+}
+```
+
+<ParamField path="content" type="string">
+  Text content to display.
+</ParamField>
+
+<ParamField path="format" type="ContentFormat">
+  Content format: `"plain"`, `"markdown"`, `"code"`.
+</ParamField>
+
+<ParamField path="language" type="string">
+  Syntax highlighting language (for `format="code"`). Example: `"typescript"`, `"rust"`, `"json"`.
+</ParamField>
+
+### InputProps
+
+```typescript
+interface InputProps extends CommonProps {
+  maxLength?: number;
+  mask?: string;
+}
+```
+
+<ParamField path="maxLength" type="number">
+  Maximum input length.
+</ParamField>
+
+<ParamField path="mask" type="string">
+  Mask character for password input (e.g., `"*"`).
+</ParamField>
+
+### SelectProps
+
+```typescript
+interface SelectProps extends CommonProps {
+  options?: MaybeSignal<string[]>;
+  selected?: MaybeSignal<number>;
+}
+```
+
+<ParamField path="options" type="string[]">
+  List of selectable options.
+</ParamField>
+
+<ParamField path="selected" type="number">
+  Index of the selected option.
+</ParamField>
+
+### ScrollBoxProps
+
+```typescript
+interface ScrollBoxProps extends CommonProps {
+  scrollX?: MaybeSignal<number>;
+  scrollY?: MaybeSignal<number>;
+  children?: VNode | VNode[];
+}
+```
+
+<ParamField path="scrollX" type="number">
+  Horizontal scroll offset.
+</ParamField>
+
+<ParamField path="scrollY" type="number">
+  Vertical scroll offset.
+</ParamField>
+
+<ParamField path="children" type="VNode | VNode[]">
+  Child element (ScrollBox supports only one child).
+</ParamField>
+
+### TextAreaProps
+
+```typescript
+interface TextAreaProps extends CommonProps {
+  value?: MaybeSignal<string>;
+  wrap?: MaybeSignal<boolean>;
+}
+```
+
+<ParamField path="value" type="string">
+  Text content.
+</ParamField>
+
+<ParamField path="wrap" type="boolean">
+  Enable word wrapping.
+</ParamField>
+
+---
+
+## Fragment
+
+Render multiple children without a parent widget.
+
+```typescript
+import { Fragment } from 'kraken-tui';
+
+function List() {
+  return (
+    <>
+      <Text content="Item 1" />
+      <Text content="Item 2" />
+      <Text content="Item 3" />
+    </>
+  );
+}
+
+// Or explicitly:
+function List() {
+  return (
+    <Fragment>
+      <Text content="Item 1" />
+      <Text content="Item 2" />
+    </Fragment>
+  );
+}
+```
+
+<Note>
+  Fragments have no native widget. Children are mounted directly into the nearest widget-bearing ancestor.
+</Note>
+
+---
+
+## MaybeSignal Type
+
+All widget props accept either static values or reactive signals.
+
+```typescript
+type MaybeSignal<T> = T | Signal<T>
+```
+
+### Static Props
+
+```tsx
+<Text content="Hello" fg="#89b4fa" width={40} />
+```
+
+### Reactive Props
+
+```tsx
+import { signal } from 'kraken-tui';
+
+const color = signal('#89b4fa');
+const width = signal(40);
+
+<Text content="Hello" fg={color} width={width} />
+```
+
+The reconciler automatically wraps signal props in `effect()` to update the widget when the signal changes.
+
+---
+
+## Real-World Examples
+
+### Custom Button Component
+
+```tsx
+import { VNode, KeyCode } from 'kraken-tui';
+
+interface ButtonProps {
+  label: string;
+  onClick?: () => void;
+  primary?: boolean;
+}
+
+function Button(props: ButtonProps): VNode {
+  return (
+    <Text
+      content={props.label}
+      border="rounded"
+      padding={1}
+      fg={props.primary ? '#89b4fa' : '#cdd6f4'}
+      bold={props.primary}
+      focusable
+      role="button"
+      aria-label={props.label}
+      onKey={(e) => {
+        if (e.keyCode === KeyCode.Enter && props.onClick) {
+          props.onClick();
+        }
+      }}
+    />
+  );
+}
+
+<Button label="Submit" onClick={() => submit()} primary />
+```
+
+### Form with Accessibility
+
+From `accessibility-demo.tsx`:
+
+```tsx
+function LoginForm() {
+  return (
+    <Box flexDirection="column" gap={1}>
+      <Text
+        content="Login"
+        bold
+        role="heading"
+        aria-label="Login form"
+      />
+      <Input
+        width={30}
+        height={3}
+        border="rounded"
+        role="input"
+        aria-label="Username"
+        aria-description="Enter your username"
+      />
+      <Input
+        width={30}
+        height={3}
+        border="rounded"
+        mask="*"
+        role="input"
+        aria-label="Password"
+        aria-description="Enter your password"
+      />
+      <Text
+        content="[Submit]"
+        border="rounded"
+        padding={1}
+        focusable
+        role="button"
+        aria-label="Submit login"
+      />
+    </Box>
+  );
+}
+```
+
+---
+
+## See Also
+
+- [Render](/api/jsx/render) — Mounting and unmounting JSX trees
+- [Signals](/api/jsx/signals) — Reactive primitives for state management
+- [Event Loop](/api/jsx/loop) — Animation-aware event loop utilities

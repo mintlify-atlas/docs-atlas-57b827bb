@@ -1,0 +1,389 @@
+---
+title: Theming
+description: Create and apply custom themes for consistent visual styling
+---
+
+Kraken TUI's theming system provides centralized style defaults that cascade through your widget tree. Themes define visual properties like colors, text decorations, borders, and opacity, with support for per-widget-type overrides.
+
+## Theme Architecture
+
+Themes work as style defaults that apply when widgets don't specify explicit values:
+
+- **Explicit widget styles always win** — Direct property settings override theme defaults
+- **Themes cascade to descendants** — Apply a theme to a subtree root, and all children inherit
+- **Per-NodeType overrides** — Set different defaults for Box, Text, Input, etc.
+
+<Note>
+Themes live in the native Rust engine. The TypeScript API provides a thin wrapper over theme handles.
+</Note>
+
+## Built-in Themes
+
+Kraken provides two built-in themes:
+
+```typescript
+import { Theme } from "kraken-tui";
+
+const darkTheme = Theme.dark();   // Handle 1
+const lightTheme = Theme.light(); // Handle 2
+```
+
+### Applying Built-in Themes
+
+```typescript
+const app = Kraken.init();
+const root = new Box({ width: "100%", height: "100%" });
+
+const dark = Theme.dark();
+dark.applyTo(root);
+
+app.setRoot(root);
+```
+
+## Creating Custom Themes
+
+Create a theme with `Theme.create()` after initializing the Kraken context:
+
+```typescript
+const app = Kraken.init();
+
+const customTheme = Theme.create();
+
+// Set global defaults
+customTheme.setForeground("#cdd6f4");
+customTheme.setBackground("#1e1e2e");
+customTheme.setBorderColor("#6c7086");
+customTheme.setBold(false);
+customTheme.setItalic(false);
+customTheme.setUnderline(false);
+customTheme.setBorderStyle("none");
+customTheme.setOpacity(1.0);
+```
+
+### Color Properties
+
+```typescript
+theme.setForeground("#89b4fa");   // Text color
+theme.setBackground("#1e1e2e");   // Background color
+theme.setBorderColor("#6c7086"); // Border color
+```
+
+Colors can be:
+- Hex strings: `"#FF0000"`, `"#f00"`
+- Named colors: `"red"`, `"blue"`, `"cyan"`
+- 256-color palette indices: `196`
+
+### Text Decoration
+
+```typescript
+theme.setBold(true);
+theme.setItalic(true);
+theme.setUnderline(true);
+```
+
+### Border Style
+
+```typescript
+theme.setBorderStyle("none");    // No border
+theme.setBorderStyle("single");  // Single-line box drawing
+theme.setBorderStyle("double");  // Double-line box drawing
+theme.setBorderStyle("rounded"); // Rounded corners
+theme.setBorderStyle("bold");    // Bold/thick lines
+```
+
+### Opacity
+
+```typescript
+theme.setOpacity(0.8);  // 0.0 (transparent) to 1.0 (opaque)
+```
+
+## Per-NodeType Theming
+
+Set different defaults for each widget type:
+
+```typescript
+const theme = Theme.create();
+
+// Text widgets: cyan foreground
+theme.setTypeColor("text", "fg", "#89b4fa");
+
+// Input widgets: green foreground, rounded border
+theme.setTypeColor("input", "fg", "#a6e3a1");
+theme.setTypeBorderStyle("input", "rounded");
+
+// Box containers: no border by default
+theme.setTypeBorderStyle("box", "none");
+
+// ScrollBox: single border
+theme.setTypeBorderStyle("scrollBox", "single");
+```
+
+### NodeType Options
+
+- `"box"` — Box containers
+- `"text"` — Text display widgets
+- `"input"` — Single-line input fields
+- `"select"` — Select/dropdown widgets
+- `"scrollBox"` — Scrollable containers
+- `"textarea"` — Multi-line text editors
+
+### Per-Type Color Properties
+
+```typescript
+theme.setTypeColor("text", "fg", "#cdd6f4");         // Foreground
+theme.setTypeColor("text", "bg", "#1e1e2e");         // Background
+theme.setTypeColor("text", "borderColor", "#6c7086"); // Border color
+```
+
+### Per-Type Text Decoration
+
+```typescript
+theme.setTypeFlag("text", "bold", true);
+theme.setTypeFlag("text", "italic", false);
+theme.setTypeFlag("text", "underline", false);
+```
+
+### Per-Type Border Style
+
+```typescript
+theme.setTypeBorderStyle("box", "none");
+theme.setTypeBorderStyle("input", "rounded");
+theme.setTypeBorderStyle("select", "single");
+```
+
+### Per-Type Opacity
+
+```typescript
+theme.setTypeOpacity("text", 1.0);
+theme.setTypeOpacity("box", 0.9);
+```
+
+## Applying Themes to Subtrees
+
+Apply a theme to any widget. All descendants inherit the theme defaults:
+
+```typescript
+const theme = Theme.create();
+theme.setForeground("#89b4fa");
+theme.setBackground("#1e1e2e");
+
+const container = new Box({ width: "100%", height: "100%" });
+theme.applyTo(container);
+
+// All children of 'container' inherit the theme
+const text = new Text({ content: "Hello" });
+container.append(text);
+```
+
+<Tip>
+Apply different themes to different parts of your UI by calling `applyTo()` on subtree roots.
+</Tip>
+
+## Runtime Theme Switching
+
+Switch themes dynamically by applying different theme handles:
+
+```typescript
+const darkTheme = Theme.create();
+darkTheme.setForeground("#cdd6f4");
+darkTheme.setBackground("#1e1e2e");
+
+const lightTheme = Theme.create();
+lightTheme.setForeground("#4c4f69");
+lightTheme.setBackground("#eff1f5");
+
+let isDark = true;
+const root = new Box({ width: "100%", height: "100%" });
+
+// Apply initial theme
+darkTheme.applyTo(root);
+
+// Toggle theme on keypress
+function toggleTheme() {
+  isDark = !isDark;
+  if (isDark) {
+    darkTheme.applyTo(root);
+  } else {
+    lightTheme.applyTo(root);
+  }
+}
+```
+
+## Complete Theme Example
+
+Here's a complete Catppuccin Mocha theme:
+
+```typescript
+const app = Kraken.init();
+
+const theme = Theme.create();
+
+// Global defaults (Catppuccin Mocha palette)
+theme.setForeground("#cdd6f4");  // Text
+theme.setBackground("#1e1e2e");  // Base
+theme.setBorderColor("#6c7086"); // Overlay0
+theme.setBorderStyle("none");
+theme.setOpacity(1.0);
+
+// Text: no border, cyan accent
+theme.setTypeBorderStyle("text", "none");
+theme.setTypeColor("text", "fg", "#89b4fa"); // Blue
+
+// Input: rounded border, green accent
+theme.setTypeBorderStyle("input", "rounded");
+theme.setTypeColor("input", "fg", "#a6e3a1"); // Green
+
+// Select: rounded border, yellow accent
+theme.setTypeBorderStyle("select", "rounded");
+theme.setTypeColor("select", "fg", "#f9e2af"); // Yellow
+
+// ScrollBox: single border, muted
+theme.setTypeBorderStyle("scrollBox", "single");
+theme.setTypeColor("scrollBox", "borderColor", "#585b70"); // Surface2
+
+// Box: no border by default
+theme.setTypeBorderStyle("box", "none");
+
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+});
+
+theme.applyTo(root);
+app.setRoot(root);
+```
+
+## Theme with JSX and Signals
+
+Combine theming with reactive JSX:
+
+```tsx
+import { signal, Theme, render } from "kraken-tui";
+
+const app = Kraken.init();
+
+const darkTheme = Theme.create();
+darkTheme.setForeground("#cdd6f4");
+darkTheme.setBackground("#1e1e2e");
+
+const lightTheme = Theme.create();
+lightTheme.setForeground("#4c4f69");
+lightTheme.setBackground("#eff1f5");
+
+const currentTheme = signal(darkTheme);
+const themeName = signal("Dark");
+
+function App() {
+  return (
+    <Box width="100%" height="100%" flexDirection="column">
+      <Text content={`Current theme: ${themeName.value}`} />
+      <Text
+        content="Press [t] to toggle theme"
+        fg="#585b70"
+      />
+    </Box>
+  );
+}
+
+const tree = App();
+const instance = render(tree, app);
+
+// Apply initial theme
+currentTheme.value.applyTo(instance.widget!);
+
+const loop = createLoop({
+  app,
+  onEvent(event) {
+    if (event.type === "key" && event.char === "t") {
+      if (themeName.value === "Dark") {
+        currentTheme.value = lightTheme;
+        themeName.value = "Light";
+      } else {
+        currentTheme.value = darkTheme;
+        themeName.value = "Dark";
+      }
+      currentTheme.value.applyTo(instance.widget!);
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+## Clearing Themes
+
+Remove theme binding from a widget:
+
+```typescript
+Theme.clearFrom(widget);
+```
+
+After clearing, the widget uses its explicit styles or falls back to no styling.
+
+## Theme Lifecycle
+
+Custom themes must be explicitly destroyed:
+
+```typescript
+const theme = Theme.create();
+// ... use theme ...
+theme.destroy();
+```
+
+<Note>
+Built-in themes (`Theme.dark()` and `Theme.light()`) cannot be destroyed. Only custom themes created with `Theme.create()` require cleanup.
+</Note>
+
+## Best Practices
+
+<Steps>
+  <Step title="Initialize app first">
+    Always call `Kraken.init()` before creating themes. Themes require an initialized native context.
+  </Step>
+  
+  <Step title="Normalize per-type defaults">
+    Set per-type border styles to `"none"` first, then add borders only where needed.
+    
+    ```typescript
+    theme.setTypeBorderStyle("text", "none");
+    theme.setTypeBorderStyle("box", "none");
+    ```
+  </Step>
+  
+  <Step title="Use explicit overrides sparingly">
+    Let themes handle most styling. Use widget-level setters only for one-off exceptions.
+  </Step>
+  
+  <Step title="Apply themes to subtree roots">
+    Apply themes at the highest level possible for consistent cascading.
+  </Step>
+  
+  <Step title="Clean up custom themes">
+    Destroy custom themes during teardown:
+    
+    ```typescript
+    customTheme.destroy();
+    app.shutdown();
+    ```
+  </Step>
+</Steps>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Animations" href="/guides/animations" icon="sparkles">
+    Animate theme properties like colors and opacity
+  </Card>
+  <Card title="Imperative API" href="/guides/imperative-api" icon="code">
+    Learn about widget property setters
+  </Card>
+  <Card title="JSX & Reconciler" href="/guides/jsx-reconciler" icon="react">
+    Apply themes in reactive JSX components
+  </Card>
+  <Card title="Accessibility" href="/guides/accessibility" icon="universal-access">
+    Combine theming with accessibility features
+  </Card>
+</CardGroup>

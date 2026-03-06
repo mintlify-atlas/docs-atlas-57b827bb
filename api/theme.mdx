@@ -1,0 +1,439 @@
+---
+title: Theme
+description: Theme system for styling widgets with global and per-type defaults
+---
+
+The `Theme` class provides visual style defaults for a subtree of the widget tree. Themes define default colors, borders, and text styles that are applied to widgets unless explicitly overridden.
+
+<Note>
+Explicit widget styles always take precedence over theme defaults. Themes provide fallback values.
+</Note>
+
+## Creating Themes
+
+### create()
+
+Create a new custom theme.
+
+```typescript
+static create(): Theme
+```
+
+**Returns:** A new `Theme` instance.
+
+**Example:**
+```typescript
+import { Theme } from "kraken-tui";
+
+const customTheme = Theme.create();
+customTheme.setForeground("#cdd6f4");
+customTheme.setBackground("#1e1e2e");
+```
+
+### Built-in Themes
+
+Kraken TUI provides two built-in themes:
+
+#### dark()
+
+Get a reference to the built-in dark theme.
+
+```typescript
+static dark(): Theme
+```
+
+**Example:**
+```typescript
+const darkTheme = Theme.dark();
+app.switchTheme(darkTheme);
+```
+
+#### light()
+
+Get a reference to the built-in light theme.
+
+```typescript
+static light(): Theme
+```
+
+**Example:**
+```typescript
+const lightTheme = Theme.light();
+app.switchTheme(lightTheme);
+```
+
+## Lifecycle
+
+### destroy()
+
+Destroy this theme. Built-in themes cannot be destroyed.
+
+```typescript
+destroy(): void
+```
+
+<Warning>
+Built-in themes (dark and light) are managed by the system and cannot be destroyed.
+</Warning>
+
+**Example:**
+```typescript
+const customTheme = Theme.create();
+// ... use the theme
+customTheme.destroy();
+```
+
+## Global Style Defaults
+
+These methods set default styles that apply to all widgets unless overridden by per-NodeType defaults or explicit widget styles.
+
+### setForeground()
+
+Set the default foreground (text) color.
+
+```typescript
+setForeground(color: string | number): void
+```
+
+<ParamField path="color" type="string | number" required>
+  Color value. Can be a hex string ("#FF0000"), named color ("red"), or terminal color code (196).
+</ParamField>
+
+**Example:**
+```typescript
+theme.setForeground("#cdd6f4");
+```
+
+### setBackground()
+
+Set the default background color.
+
+```typescript
+setBackground(color: string | number): void
+```
+
+<ParamField path="color" type="string | number" required>
+  Color value.
+</ParamField>
+
+### setBorderColor()
+
+Set the default border color.
+
+```typescript
+setBorderColor(color: string | number): void
+```
+
+<ParamField path="color" type="string | number" required>
+  Color value.
+</ParamField>
+
+### setBold()
+
+Set the default bold text style.
+
+```typescript
+setBold(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether bold should be enabled by default
+</ParamField>
+
+### setItalic()
+
+Set the default italic text style.
+
+```typescript
+setItalic(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether italic should be enabled by default
+</ParamField>
+
+### setUnderline()
+
+Set the default underline text style.
+
+```typescript
+setUnderline(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether underline should be enabled by default
+</ParamField>
+
+### setBorderStyle()
+
+Set the default border style.
+
+```typescript
+setBorderStyle(style: "none" | "single" | "double" | "rounded" | "bold"): void
+```
+
+<ParamField path="style" type="string" required>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`
+</ParamField>
+
+### setOpacity()
+
+Set the default opacity.
+
+```typescript
+setOpacity(value: number): void
+```
+
+<ParamField path="value" type="number" required>
+  Opacity value from 0.0 (transparent) to 1.0 (opaque)
+</ParamField>
+
+## Per-NodeType Defaults
+
+These methods set defaults that apply only to specific widget types (Box, Text, Input, Select, ScrollBox, TextArea).
+
+### setTypeColor()
+
+Set a color default for a specific widget type.
+
+```typescript
+setTypeColor(
+  nodeType: "box" | "text" | "input" | "select" | "scrollBox" | "textarea" | number,
+  prop: "fg" | "bg" | "borderColor",
+  color: string | number
+): void
+```
+
+<ParamField path="nodeType" type="string | number" required>
+  Widget type: `"box"`, `"text"`, `"input"`, `"select"`, `"scrollBox"`, `"textarea"`, or a NodeType constant.
+</ParamField>
+
+<ParamField path="prop" type="string" required>
+  Property to set: `"fg"` (foreground), `"bg"` (background), or `"borderColor"`.
+</ParamField>
+
+<ParamField path="color" type="string | number" required>
+  Color value.
+</ParamField>
+
+**Example:**
+```typescript
+// Set default foreground color for all Text widgets
+theme.setTypeColor("text", "fg", "#89b4fa");
+
+// Set default background for all Input widgets
+theme.setTypeColor("input", "bg", "#1e1e2e");
+
+// Set border color for Select widgets
+theme.setTypeColor("select", "borderColor", "#6c7086");
+```
+
+### setTypeFlag()
+
+Set a text decoration default for a specific widget type.
+
+```typescript
+setTypeFlag(
+  nodeType: "box" | "text" | "input" | "select" | "scrollBox" | "textarea" | number,
+  prop: "bold" | "italic" | "underline",
+  enabled: boolean
+): void
+```
+
+<ParamField path="nodeType" type="string | number" required>
+  Widget type.
+</ParamField>
+
+<ParamField path="prop" type="string" required>
+  Property to set: `"bold"`, `"italic"`, or `"underline"`.
+</ParamField>
+
+<ParamField path="enabled" type="boolean" required>
+  Whether the decoration should be enabled.
+</ParamField>
+
+**Example:**
+```typescript
+// Make all Text widgets bold by default
+theme.setTypeFlag("text", "bold", true);
+```
+
+### setTypeBorderStyle()
+
+Set a border style default for a specific widget type.
+
+```typescript
+setTypeBorderStyle(
+  nodeType: "box" | "text" | "input" | "select" | "scrollBox" | "textarea" | number,
+  style: "none" | "single" | "double" | "rounded" | "bold"
+): void
+```
+
+<ParamField path="nodeType" type="string | number" required>
+  Widget type.
+</ParamField>
+
+<ParamField path="style" type="string" required>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`.
+</ParamField>
+
+**Example:**
+```typescript
+// Remove borders from Text widgets
+theme.setTypeBorderStyle("text", "none");
+
+// Give all Input widgets rounded borders
+theme.setTypeBorderStyle("input", "rounded");
+```
+
+### setTypeOpacity()
+
+Set an opacity default for a specific widget type.
+
+```typescript
+setTypeOpacity(
+  nodeType: "box" | "text" | "input" | "select" | "scrollBox" | "textarea" | number,
+  value: number
+): void
+```
+
+<ParamField path="nodeType" type="string | number" required>
+  Widget type.
+</ParamField>
+
+<ParamField path="value" type="number" required>
+  Opacity value from 0.0 to 1.0.
+</ParamField>
+
+## Applying Themes
+
+### applyTo()
+
+Apply this theme to a widget subtree. All descendants inherit the theme unless they have their own theme applied.
+
+```typescript
+applyTo(widget: Widget): void
+```
+
+<ParamField path="widget" type="Widget" required>
+  Root widget of the subtree to theme
+</ParamField>
+
+**Example:**
+```typescript
+const theme = Theme.create();
+theme.setForeground("#cdd6f4");
+theme.setBackground("#1e1e2e");
+
+const root = new Box({ width: "100%", height: "100%" });
+theme.applyTo(root);
+app.setRoot(root);
+```
+
+### clearFrom()
+
+Remove theme binding from a widget.
+
+```typescript
+static clearFrom(widget: Widget): void
+```
+
+<ParamField path="widget" type="Widget" required>
+  Widget to clear theme from
+</ParamField>
+
+**Example:**
+```typescript
+Theme.clearFrom(widget);
+```
+
+## Complete Example: Custom Theme
+
+```typescript
+import { Kraken, Theme, Box, Text, Input } from "kraken-tui";
+
+const app = Kraken.init();
+
+// Create a custom dark theme
+const darkTheme = Theme.create();
+
+// Set global defaults
+darkTheme.setForeground("#cdd6f4");
+darkTheme.setBackground("#1e1e2e");
+darkTheme.setBorderColor("#6c7086");
+darkTheme.setBorderStyle("none");
+
+// Set per-type defaults
+darkTheme.setTypeColor("text", "fg", "#89b4fa");
+darkTheme.setTypeColor("input", "bg", "#181825");
+darkTheme.setTypeColor("input", "borderColor", "#45475a");
+darkTheme.setTypeBorderStyle("input", "rounded");
+
+// Create UI
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 2,
+  gap: 1
+});
+
+const header = new Text({
+  content: "Dark Theme Example",
+  bold: true
+});
+header.setWidth("100%");
+
+const input = new Input({ width: 40, height: 3 });
+input.setFocusable(true);
+
+root.append(header);
+root.append(input);
+
+// Apply theme and mount
+darkTheme.applyTo(root);
+app.setRoot(root);
+
+// ... event loop ...
+
+// Cleanup
+darkTheme.destroy();
+app.shutdown();
+```
+
+## Theme Priority
+
+Themes follow a three-tier priority system:
+
+1. **Explicit widget styles** (highest priority) — e.g., `widget.setForeground("red")`
+2. **Per-NodeType theme defaults** — e.g., `theme.setTypeColor("text", "fg", "blue")`
+3. **Global theme defaults** (lowest priority) — e.g., `theme.setForeground("white")`
+
+**Example:**
+```typescript
+const theme = Theme.create();
+theme.setForeground("white");              // Global: all widgets default to white
+theme.setTypeColor("text", "fg", "blue"); // Text widgets default to blue
+
+const text1 = new Text({ content: "Hello" }); // Uses blue (per-type default)
+const text2 = new Text({ content: "World", fg: "red" }); // Uses red (explicit style)
+const box = new Box(); // Uses white (global default)
+```
+
+## Switching Themes at Runtime
+
+```typescript
+import { Kraken, Theme } from "kraken-tui";
+
+const app = Kraken.init();
+const darkTheme = Theme.dark();
+const lightTheme = Theme.light();
+
+let isDark = true;
+
+// ... in your event handler ...
+if (event.type === "key" && event.keyCode === KeyCode.T) {
+  isDark = !isDark;
+  app.switchTheme(isDark ? darkTheme : lightTheme);
+}
+```

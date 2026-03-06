@@ -1,0 +1,388 @@
+---
+title: "ScrollBox"
+description: "Scrollable container with single child and scroll position management"
+---
+
+# ScrollBox
+
+The `ScrollBox` widget provides a scrollable container that displays a single child widget with vertical and horizontal scrolling. It's ideal for displaying large content areas within constrained spaces.
+
+## Constructor
+
+```typescript
+import { ScrollBox } from "kraken-tui";
+
+const scrollbox = new ScrollBox(options);
+```
+
+### Options
+
+<ParamField path="width" type="string | number" optional>
+  Width of the scrollable viewport.
+</ParamField>
+
+<ParamField path="height" type="string | number" optional>
+  Height of the scrollable viewport.
+</ParamField>
+
+<ParamField path="border" type="string" optional>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`.
+</ParamField>
+
+<ParamField path="fg" type="string | number" optional>
+  Foreground color (affects border and scrollbars).
+</ParamField>
+
+<ParamField path="bg" type="string | number" optional>
+  Background color.
+</ParamField>
+
+## Methods
+
+### Scroll Control
+
+<ResponseField name="setScroll" type="(x: number, y: number) => void">
+  Set the scroll position. Both `x` and `y` are in content units (not pixels).
+
+  ```typescript
+  scrollbox.setScroll(0, 10); // Scroll down 10 units
+  ```
+</ResponseField>
+
+<ResponseField name="getScroll" type="() => { x: number; y: number }">
+  Get the current scroll position.
+
+  ```typescript
+  const { x, y } = scrollbox.getScroll();
+  console.log(`Scrolled to x:${x}, y:${y}`);
+  ```
+</ResponseField>
+
+<ResponseField name="scrollBy" type="(dx: number, dy: number) => void">
+  Scroll by a relative amount. Positive values scroll down/right, negative values scroll up/left.
+
+  ```typescript
+  scrollbox.scrollBy(0, 5);  // Scroll down 5 units
+  scrollbox.scrollBy(0, -5); // Scroll up 5 units
+  ```
+</ResponseField>
+
+### Inherited Methods
+
+ScrollBox inherits all methods from the [Widget](/api/widget) base class, including:
+
+- `append(child)` — Add the scrollable child widget
+- `removeChild(child)` — Remove the child widget
+- `setVisible(visible)` — Show or hide the scrollbox
+- `destroy()` — Destroy this widget
+
+See the [Widget API documentation](/api/widget) for the complete list.
+
+## Single Child Constraint
+
+<Warning>
+ScrollBox supports **only one child widget**. If you need to display multiple widgets, wrap them in a [Box](/api/widgets/box) container first.
+</Warning>
+
+```typescript
+// ✅ Correct: Single child
+const scrollbox = new ScrollBox({ width: "100%", height: 20 });
+const content = new Text({ content: longText });
+scrollbox.append(content);
+
+// ❌ Incorrect: Multiple children
+scrollbox.append(widget1);
+scrollbox.append(widget2); // Error or unexpected behavior
+
+// ✅ Correct: Multiple widgets wrapped in Box
+const scrollbox = new ScrollBox({ width: "100%", height: 20 });
+const container = new Box({ flexDirection: "column" });
+container.append(widget1);
+container.append(widget2);
+scrollbox.append(container);
+```
+
+## Usage Examples
+
+### Basic Scrollable Text
+
+```typescript
+const scrollbox = new ScrollBox({
+  width: "100%",
+  height: 12,
+  border: "single",
+  fg: "white"
+});
+
+const content = new Text({
+  content: longTextContent,
+  format: "plain",
+  fg: "white"
+});
+content.setWidth("100%");
+content.setHeight(40); // Content taller than viewport
+
+scrollbox.append(content);
+```
+
+### From Demo Example
+
+```typescript
+const scrollBox = new ScrollBox({
+  width: "100%",
+  height: 12,
+  border: "single",
+  fg: "white",
+});
+
+const scrollContent = new Text({
+  content: [
+    "Lorem ipsum dolor sit amet, consectetur adipiscing elit.",
+    "Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.",
+    // ... many more lines
+  ].join("\n"),
+  format: "plain",
+  fg: "white",
+});
+scrollContent.setWidth("100%");
+scrollContent.setHeight(40); // Taller than viewport = scrollable
+
+scrollBox.append(scrollContent);
+```
+
+### Programmatic Scrolling
+
+```typescript
+const scrollbox = new ScrollBox({
+  width: 60,
+  height: 15,
+  border: "rounded"
+});
+
+const content = new Text({ content: longContent });
+content.setHeight(100);
+scrollbox.append(content);
+
+// Scroll to top
+scrollbox.setScroll(0, 0);
+
+// Scroll to middle
+scrollbox.setScroll(0, 50);
+
+// Scroll down incrementally
+scrollbox.scrollBy(0, 10);
+```
+
+### Horizontal and Vertical Scrolling
+
+```typescript
+const scrollbox = new ScrollBox({
+  width: 40,
+  height: 10,
+  border: "single"
+});
+
+const content = new Text({
+  content: wideAndTallContent
+});
+content.setWidth(100);  // Wider than viewport
+content.setHeight(50);  // Taller than viewport
+
+scrollbox.append(content);
+
+// Scroll both directions
+scrollbox.setScroll(10, 20); // Scroll right 10, down 20
+```
+
+## JSX Usage
+
+```tsx
+import { render } from "kraken-tui";
+import { jsx, jsxs } from "kraken-tui/jsx-runtime";
+
+const scrollText = [...longTextLines].join("\n");
+
+const tree = jsxs("ScrollBox", {
+  width: "100%",
+  height: 12,
+  border: "single",
+  fg: "#6c7086",
+  bg: "#1e1e2e",
+  children: [
+    jsx("Text", {
+      content: scrollText,
+      fg: "#cdd6f4",
+      width: "100%",
+      height: 40
+    })
+  ]
+});
+
+const root = render(tree, app);
+```
+
+## Common Patterns
+
+### Log Viewer
+
+```typescript
+const logViewer = new ScrollBox({
+  width: "100%",
+  height: 20,
+  border: "single"
+});
+
+const logContent = new Text({
+  content: "",
+  fg: "green",
+  bg: "black"
+});
+logContent.setWidth("100%");
+
+logViewer.append(logContent);
+
+function appendLog(message: string) {
+  const current = logContent.getContent();
+  const newContent = current + message + "\n";
+  logContent.setContent(newContent);
+  
+  // Auto-scroll to bottom
+  const lines = newContent.split("\n").length;
+  const viewport = 20;
+  if (lines > viewport) {
+    logViewer.setScroll(0, lines - viewport);
+  }
+}
+
+appendLog("Application started");
+appendLog("Loading modules...");
+```
+
+### Scrollable List with Container
+
+```typescript
+const scrollbox = new ScrollBox({
+  width: "100%",
+  height: 15,
+  border: "rounded"
+});
+
+// Container for multiple items
+const list = new Box({
+  flexDirection: "column",
+  gap: 1
+});
+
+for (let i = 0; i < 50; i++) {
+  const item = new Text({
+    content: `Item ${i + 1}`,
+    fg: "white"
+  });
+  item.setWidth("100%");
+  item.setHeight(2);
+  list.append(item);
+}
+
+scrollbox.append(list);
+```
+
+### Documentation Viewer
+
+```typescript
+const docViewer = new ScrollBox({
+  width: "100%",
+  height: "100%",
+  border: "none"
+});
+
+const markdown = new Text({
+  content: documentationContent,
+  format: "markdown"
+});
+markdown.setWidth("100%");
+
+docViewer.append(markdown);
+
+// Navigate with keyboard shortcuts
+for (const event of app.drainEvents()) {
+  if (event.type === "key") {
+    if (event.keyCode === KeyCode.PageDown) {
+      docViewer.scrollBy(0, 10);
+    } else if (event.keyCode === KeyCode.PageUp) {
+      docViewer.scrollBy(0, -10);
+    } else if (event.keyCode === KeyCode.Home) {
+      docViewer.setScroll(0, 0);
+    }
+  }
+}
+```
+
+### Code Browser
+
+```typescript
+const codeBrowser = new ScrollBox({
+  width: 80,
+  height: 30,
+  border: "single",
+  fg: "#88c0d0",
+  bg: "#2e3440"
+});
+
+const code = new Text({
+  content: sourceCode,
+  format: "code",
+  language: "rust"
+});
+code.setWidth("100%");
+
+codeBrowser.append(code);
+```
+
+## Best Practices
+
+- Always set explicit `width` and `height` for the scrollbox viewport
+- Set the child's height larger than the viewport to enable scrolling
+- Use `setWidth("100%")` on child widgets for full-width content
+- Wrap multiple widgets in a `Box` before adding to ScrollBox
+- Use `scrollBy()` for incremental navigation (keyboard controls)
+- Use `setScroll()` for jumping to specific positions
+- Combine with keyboard event handlers for custom scroll controls
+- Auto-scroll to bottom in log viewers by calculating scroll position
+- Consider adding scroll indicators (e.g., "↓ More content below")
+
+## Mouse Wheel Support
+
+ScrollBox automatically responds to mouse wheel events when the terminal supports them:
+
+- **Scroll up** — Decreases vertical scroll position
+- **Scroll down** — Increases vertical scroll position
+
+No additional event handling is required for basic mouse wheel scrolling.
+
+## Scroll Indicators
+
+The ScrollBox displays scroll indicators when:
+
+- Content extends beyond the visible area
+- A border is set (indicators appear in the border area)
+
+Indicators show:
+
+- ▲ at the top when content is scrolled down
+- ▼ at the bottom when more content is below
+- ◄ on the left when content is scrolled right
+- ► on the right when more content is to the right
+
+## Performance Considerations
+
+- Large text content (1000+ lines) renders efficiently
+- Scrolling is handled natively by the Rust core
+- Only visible content is rendered (virtual scrolling)
+- Dynamic content updates trigger incremental re-renders
+
+## See Also
+
+- [Box](/api/widgets/box) — Container for multiple widgets
+- [Text](/api/widgets/text) — Content display widget
+- [Widget Base Class](/api/widget) — Inherited methods and properties
+- [Layout Guide](/concepts/layout) — Understanding layout constraints

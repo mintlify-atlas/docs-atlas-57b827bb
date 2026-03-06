@@ -1,0 +1,262 @@
+---
+title: "Architecture"
+description: "System architecture: Rust core + TypeScript bindings via FFI"
+---
+
+## Overview
+
+Kraken TUI follows a **Modular Monolith with Cross-Language Facade** pattern. It's a single-process library with two distinct layers connected by a Foreign Function Interface (FFI):
+
+- **Native Core** (Rust cdylib) — Owns all state, computation, and rendering logic
+- **Host Language Bindings** (TypeScript) — Thin ergonomic wrapper for developers
+
+<Info>
+**Core Architectural Invariant:** Rust is the performance engine; TypeScript is the steering wheel. All CPU-intensive work executes in the Native Core.
+</Info>
+
+## Two-Layer Design
+
+```mermaid
+graph TB
+    Dev[Developer Code<br/>TypeScript] --> Host[Host Bindings<br/>TypeScript Package]
+    Host -->|FFI Commands| Core[Native Core<br/>Rust cdylib]
+    Core -->|Escape Sequences| Term[Terminal Emulator]
+    Term -->|Raw Input| Core
+```
+
+### Native Core (Rust)
+
+A compiled shared library (`libkraken_tui.so`, `.dylib`, or `.dll`) containing:
+
+- **Tree Module** — Widget composition tree, handle allocation, parent-child relationships
+- **Layout Module** — Flexbox constraint resolution via Taffy
+- **Style Module** — Color resolution, text decoration, border computation
+- **Render Module** — Double-buffered cell grid, dirty-flag diffing
+- **Event Module** — Terminal input capture, classification, focus management
+- **Text Module** — Markdown parsing, syntax highlighting
+- **Scroll Module** — Viewport state, overflow detection
+- **Theme Module** — Named style collections, subtree bindings
+- **Animation Module** — Timed property transitions, easing functions
+
+**Key Characteristics:**
+- Single-threaded execution model
+- Zero knowledge of TypeScript or Bun
+- Independently testable in Rust
+- All state owned in native memory
+
+### Host Language Bindings (TypeScript)
+
+A thin script package that:
+
+- Translates developer-friendly API calls into FFI commands
+- Parses colors and dimensions into native encodings
+- Manages developer-assigned string IDs (mapped to `u32` handles)
+- Packs/unpacks C structs for the FFI boundary
+
+**Contains Zero Business Logic:** No rendering, layout computation, or event state.
+
+## FFI Boundary
+
+The FFI boundary enforces strict contracts:
+
+### Unidirectional Control Flow
+
+The Host Layer calls into the Native Core. The Native Core **never** calls back into the Host Layer.
+
+```typescript
+// TypeScript → Rust
+const box = new Box({ width: "100%", height: 10 });
+box.setForeground("#00FF00");
+
+// Translates to:
+ffi.tui_create_node(0); // Returns handle: u32
+ffi.tui_set_style_color(handle, 0, 0x0100FF00);
+```
+
+### Handle-Based API
+
+Widgets are referenced via opaque `u32` handles:
+
+- Handles are sequential, monotonically increasing
+- **Never recycled** (simple, deterministic)
+- Handle `0` is permanently invalid (sentinel value)
+- TypeScript holds handles, Rust owns data
+
+```typescript
+class Widget {
+  public readonly handle: number; // Opaque u32
+  
+  constructor(handle: number) {
+    this.handle = handle;
+  }
+}
+```
+
+### Error Handling
+
+Every FFI function returns an error code:
+
+- `0` = Success
+- `-1` = Error (retrieve message via `tui_get_last_error()`)
+- `-2` = Panic (caught at FFI boundary)
+
+All `extern "C"` entry points are wrapped in `catch_unwind` to prevent panics from crossing the FFI boundary.
+
+## Module Structure
+
+The Native Core is internally decomposed into strictly bounded modules:
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                         Native Core                          │
+│                                                              │
+│  Tree ──► Layout ──► Render ──► Terminal Emulator            │
+│    │         │          ▲                                    │
+│    │         └──► Event ┘                                    │
+│    │                                                         │
+│    ├──► Theme ──► Style ──► Text                             │
+│    ├──► Scroll ───────────► Render                           │
+│    └──► Animation ─────────► Render                          │
+└──────────────────────────────────────────────────────────────┘
+```
+
+<Note>
+Module dependencies point inward. The Host Layer depends on the Native Core's command protocol, never the reverse. This satisfies the **Dependency Rule** from Clean Architecture.
+</Note>
+
+## Performance Characteristics
+
+### Memory Efficiency
+
+- **Target:** < 20MB for 100 widgets
+- **Actual:** Typically 5-15MB for typical dashboards
+- Single-threaded execution reduces synchronization overhead
+
+### Render Budget
+
+- **Target:** < 16ms per render pass (60fps capable)
+- **Pipeline:** Animation → Layout → Diff → Terminal I/O
+- Dirty-flag propagation ensures only changed regions recompute
+
+### FFI Overhead
+
+- **Target:** < 1ms per FFI call
+- **Strategy:** Batched operations reduce boundary crossings
+- Event drain uses single FFI call for entire buffer
+
+## State Ownership
+
+```typescript
+// TypeScript: Thin command client
+const app = Kraken.init();
+const box = new Box({ width: "100%" });
+app.setRoot(box);
+app.render();
+```
+
+```rust
+// Rust: Owns all mutable state
+static CONTEXT: OnceLock<RwLock<TuiContext>> = OnceLock::new();
+
+pub struct TuiContext {
+    nodes: HashMap<u32, TuiNode>,
+    tree: TaffyTree<()>,
+    event_buffer: Vec<TuiEvent>,
+    front_buffer: Buffer,
+    back_buffer: Buffer,
+    // ... all state lives here
+}
+```
+
+<Warning>
+The Native Core is the **single source of truth**. TypeScript never caches widget state — it always queries the native layer via FFI.
+</Warning>
+
+## Render Pipeline
+
+The render pipeline follows a **Pipe-and-Filter** pattern:
+
+1. **Mutation Accumulation** — Commands mutate tree state, set dirty flags
+2. **Animation Advancement** — Time-driven property interpolation
+3. **Layout Resolution** — Flexbox constraint solving (Taffy)
+4. **Dirty-Flag Diffing** — Only changed cells are recomputed
+5. **Terminal I/O** — Minimal escape sequences emitted
+
+```typescript
+while (running) {
+  app.readInput(16);           // 1. Capture terminal input
+  for (const e of app.drainEvents()) { // 2. Process events
+    // Handle events...
+  }
+  app.render();                // 3. Execute full pipeline
+}
+```
+
+## Event System
+
+The input subsystem follows an **Event-Driven** pattern with buffer-poll delivery:
+
+### Buffer-Poll Model
+
+```typescript
+// Host-driven drain loop
+app.readInput(16);  // Ingest terminal input (16ms timeout)
+
+for (const event of app.drainEvents()) {
+  // tui_next_event() called in loop until empty
+  if (event.type === "key") {
+    // Handle keyboard input
+  }
+}
+```
+
+**Why not callbacks?** Callbacks would require the Native Core to call back into TypeScript, violating the unidirectional control flow invariant.
+
+## Cross-Platform Abstraction
+
+The terminal backend is abstracted via a trait:
+
+```rust
+pub trait TerminalBackend {
+    fn init(&mut self) -> Result<(), String>;
+    fn shutdown(&mut self) -> Result<(), String>;
+    fn draw(&mut self, updates: &[CellUpdate]) -> Result<(), String>;
+    fn read_events(&mut self, timeout_ms: u64) -> Result<Vec<TerminalInputEvent>, String>;
+    fn size(&self) -> (u16, u16);
+}
+```
+
+Implementations:
+- **CrosstermBackend** — Production (macOS, Linux, Windows)
+- **HeadlessBackend** — Testing (no terminal required)
+
+## Resilience Strategy
+
+| Failure Mode | Mitigation |
+|--------------|------------|
+| **Panic in Native Core** | All `extern "C"` functions wrapped in `catch_unwind`. Panics converted to error codes. |
+| **Invalid Handle** | Every FFI function validates handles before operation. Returns `-1` for invalid handles. |
+| **Terminal Capability Mismatch** | Graceful degradation: truecolor → 256-color → 16-color → monochrome. |
+| **Render Budget Exceeded** | Frame drops are informational. Animation skips interpolation frames under pressure. |
+| **Malformed UTF-8** | String bytes validated at FFI boundary. Invalid sequences rejected with `-1`. |
+
+<Tip>
+Kraken TUI is designed to **never crash** from FFI boundary violations. All panics are caught and converted to error codes.
+</Tip>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Widgets" icon="grid" href="/concepts/widgets">
+    Learn about the composable widget system
+  </Card>
+  <Card title="Layout" icon="table-layout" href="/concepts/layout">
+    Understand Flexbox layout mechanics
+  </Card>
+  <Card title="Events" icon="bolt" href="/concepts/events">
+    Explore the event system architecture
+  </Card>
+  <Card title="Styling" icon="palette" href="/concepts/styling">
+    Dive into the color and styling system
+  </Card>
+</CardGroup>

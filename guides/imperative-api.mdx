@@ -1,0 +1,318 @@
+---
+title: Imperative API
+description: Build terminal UIs using the imperative widget API
+---
+
+The imperative API provides direct control over widget creation, property management, and tree construction. This approach gives you explicit control over every aspect of your UI.
+
+## Core Concepts
+
+In the imperative model:
+- You create widgets using constructors (`new Box()`, `new Text()`, etc.)
+- You build widget trees using `append()` and `insertChild()`
+- You update properties by calling setter methods
+- You handle events in a synchronous loop
+
+## Creating Widgets
+
+Each widget type has a constructor that accepts initial properties:
+
+```typescript
+import { Box, Text, Input, Select, ScrollBox } from "kraken-tui";
+
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+const header = new Text({
+  content: "# Welcome to Kraken TUI",
+  format: "markdown",
+  fg: "cyan",
+});
+```
+
+<Note>
+Widgets hold opaque `u32` handles to native Rust resources. All rendering and layout happens on the Rust side.
+</Note>
+
+## Building Widget Trees
+
+Use `append()` to add children to containers:
+
+```typescript
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+});
+
+const header = new Text({ content: "Header" });
+const content = new Box({ flexDirection: "row" });
+
+root.append(header);
+root.append(content);
+```
+
+For precise ordering, use `insertChild(child, index)`:
+
+```typescript
+// Insert at beginning
+root.insertChild(newWidget, 0);
+
+// Insert at specific position
+root.insertChild(newWidget, 2);
+
+// If index >= childCount, appends to end
+root.insertChild(newWidget, 999);
+```
+
+## Setting Properties
+
+All widgets inherit common property setters from the base `Widget` class:
+
+### Layout Properties
+
+```typescript
+widget.setWidth("100%");     // percentage
+widget.setWidth(50);          // fixed pixels
+widget.setHeight(20);
+
+widget.setPadding(1, 2, 1, 2);  // top, right, bottom, left
+widget.setMargin(0, 0, 1, 0);
+widget.setGap(1, 2);            // row gap, column gap
+```
+
+### Visual Style
+
+```typescript
+widget.setForeground("#89b4fa");  // hex color
+widget.setBackground("#1e1e2e");
+widget.setBold(true);
+widget.setItalic(true);
+widget.setUnderline(true);
+widget.setBorderStyle("rounded"); // none | single | double | rounded | bold
+widget.setOpacity(0.8);           // 0.0 to 1.0
+```
+
+<Tip>
+Colors can be specified as hex strings (`"#FF0000"`), named colors (`"red"`), or 256-color palette indices (196).
+</Tip>
+
+## Focus Management
+
+```typescript
+input.setFocusable(true);
+input.focus();  // Set focus to this widget
+```
+
+## Event Handling
+
+Events are processed in a synchronous loop:
+
+```typescript
+const app = Kraken.init();
+app.setRoot(root);
+
+let running = true;
+
+while (running) {
+  // Read input with timeout (16ms ≈ 60fps)
+  app.readInput(16);
+  
+  // Drain and process all buffered events
+  const events = app.drainEvents();
+  for (const event of events) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+    
+    if (event.type === "submit") {
+      if (event.target === input.handle) {
+        const value = input.getValue();
+        console.log("Input submitted:", value);
+      }
+    }
+  }
+  
+  // Render the frame
+  app.render();
+}
+
+app.shutdown();
+```
+
+### Event Types
+
+- `key` — Keyboard input (has `keyCode`, `char`, `modifiers`)
+- `mouse` — Mouse events (has `x`, `y`, `button`)
+- `focus` — Focus gained/lost (has `gained` boolean)
+- `change` — Value changed (Select: has `selectedIndex`)
+- `submit` — Enter pressed (Input/Select)
+- `accessibility` — Focus change with role info (has `roleCode`)
+
+## Complete Example
+
+Here's a working interactive application from `examples/demo.ts`:
+
+```typescript
+import {
+  Kraken,
+  Box,
+  Text,
+  Input,
+  Select,
+  KeyCode,
+} from "kraken-tui";
+import type { KrakenEvent } from "kraken-tui";
+
+const app = Kraken.init();
+
+// Root container
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+// Header
+const header = new Text({
+  content: "# Kraken TUI Demo\n\n**Interactive dashboard**",
+  format: "markdown",
+  fg: "cyan",
+});
+header.setWidth("100%");
+header.setHeight(4);
+
+// Input field
+const inputLabel = new Text({ 
+  content: "Name:", 
+  bold: true, 
+  fg: "green" 
+});
+inputLabel.setWidth(6);
+
+const input = new Input({
+  width: 30,
+  height: 3,
+  border: "rounded",
+  fg: "white",
+  maxLength: 40,
+});
+input.setFocusable(true);
+
+// Select widget
+const select = new Select({
+  options: ["Option 1", "Option 2", "Option 3"],
+  width: 25,
+  height: 7,
+  border: "rounded",
+  fg: "white",
+});
+select.setFocusable(true);
+
+// Status bar
+const statusBar = new Text({
+  content: "[Tab] Focus  [Esc] Quit",
+  fg: "bright-black",
+});
+statusBar.setWidth("100%");
+statusBar.setHeight(1);
+
+// Build tree
+root.append(header);
+root.append(inputLabel);
+root.append(input);
+root.append(select);
+root.append(statusBar);
+
+app.setRoot(root);
+input.focus();
+
+// Event loop
+let running = true;
+
+while (running) {
+  app.readInput(16);
+  
+  const events = app.drainEvents();
+  for (const event of events) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+    
+    if (event.type === "submit") {
+      if (event.target === input.handle) {
+        const value = input.getValue();
+        statusBar.setContent(`Submitted: "${value}"`);
+      } else if (event.target === select.handle) {
+        const idx = select.getSelected();
+        const opt = select.getOption(idx);
+        statusBar.setContent(`Selected: ${opt}`);
+      }
+    }
+  }
+  
+  if (!running) break;
+  
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Widget Lifecycle
+
+### Destroying Widgets
+
+Destroy individual widgets:
+
+```typescript
+widget.destroy();
+```
+
+Destroy an entire subtree in one operation:
+
+```typescript
+widget.destroySubtree();
+```
+
+<Note>
+Always call `app.shutdown()` before your program exits to clean up terminal state.
+</Note>
+
+## Working with IDs
+
+Register widgets with string IDs for easy lookup:
+
+```typescript
+app.setId("myInput", input);
+app.setId("mySelect", select);
+
+// Later, retrieve by ID
+const input = app.getById<Input>("myInput");
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="JSX & Reconciler" href="/guides/jsx-reconciler" icon="code">
+    Learn about signal-driven reactive UIs with JSX
+  </Card>
+  <Card title="Theming" href="/guides/theming" icon="palette">
+    Create and apply custom themes
+  </Card>
+  <Card title="Animations" href="/guides/animations" icon="sparkles">
+    Add smooth transitions and effects
+  </Card>
+  <Card title="Accessibility" href="/guides/accessibility" icon="universal-access">
+    Make your TUI accessible with roles and labels
+  </Card>
+</CardGroup>

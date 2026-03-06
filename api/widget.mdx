@@ -1,0 +1,662 @@
+---
+title: Widget
+description: Base class for all UI widgets with layout, styling, and lifecycle methods
+---
+
+The `Widget` class is the base class for all UI widgets in Kraken TUI. All widget types (Box, Text, Input, Select, ScrollBox, TextArea) extend this class and inherit its methods.
+
+## Overview
+
+Every widget holds a native handle and delegates to FFI functions. The Widget class provides:
+- Child management (append, insert, remove)
+- Layout properties (width, height, padding, margin, gap)
+- Style properties (colors, borders, text decoration)
+- Lifecycle management (destroy)
+- Animation
+- Focus control
+- Accessibility
+
+## Constructor
+
+```typescript
+constructor(handle: number)
+```
+
+<ParamField path="handle" type="number" required>
+  Native widget handle (obtained from FFI create functions)
+</ParamField>
+
+<Note>
+You typically don't construct `Widget` directly. Instead, use concrete widget classes like `Box`, `Text`, `Input`, etc.
+</Note>
+
+## Properties
+
+### handle
+
+The native handle for this widget.
+
+```typescript
+readonly handle: number
+```
+
+## Child Management
+
+### append()
+
+Append a child widget to this widget.
+
+```typescript
+append(child: Widget): void
+```
+
+<ParamField path="child" type="Widget" required>
+  Widget to append
+</ParamField>
+
+**Example:**
+```typescript
+import { Box, Text } from "kraken-tui";
+
+const container = new Box({ width: "100%" });
+const text = new Text({ content: "Hello" });
+container.append(text);
+```
+
+### insertChild()
+
+Insert a child widget at a specific index. If index >= childCount, appends.
+
+```typescript
+insertChild(child: Widget, index: number): void
+```
+
+<ParamField path="child" type="Widget" required>
+  Widget to insert
+</ParamField>
+
+<ParamField path="index" type="number" required>
+  Index where the child should be inserted
+</ParamField>
+
+**Example:**
+```typescript
+container.insertChild(newWidget, 0); // Insert at beginning
+```
+
+### removeChild()
+
+Remove a child widget from this widget.
+
+```typescript
+removeChild(child: Widget): void
+```
+
+<ParamField path="child" type="Widget" required>
+  Widget to remove
+</ParamField>
+
+### childCount()
+
+Get the number of children.
+
+```typescript
+childCount(): number
+```
+
+**Returns:** Number of child widgets.
+
+## Lifecycle
+
+### destroy()
+
+Destroy this widget. The widget and its handle become invalid after this call.
+
+```typescript
+destroy(): void
+```
+
+<Warning>
+After calling `destroy()`, do not use the widget or its handle. Any subsequent operations will fail.
+</Warning>
+
+### destroySubtree()
+
+Destroy this widget and all descendants in one native call. More efficient than manually destroying each child.
+
+```typescript
+destroySubtree(): void
+```
+
+**Example:**
+```typescript
+// Destroy a complex widget tree efficiently
+container.destroySubtree();
+```
+
+### markDirty()
+
+Mark this widget as dirty, forcing a re-render.
+
+```typescript
+markDirty(): void
+```
+
+## Visibility
+
+### setVisible()
+
+Set widget visibility.
+
+```typescript
+setVisible(visible: boolean): void
+```
+
+<ParamField path="visible" type="boolean" required>
+  Whether the widget should be visible
+</ParamField>
+
+### isVisible()
+
+Get widget visibility.
+
+```typescript
+isVisible(): boolean
+```
+
+**Returns:** `true` if visible, `false` otherwise.
+
+## Layout Properties
+
+### setWidth()
+
+Set widget width.
+
+```typescript
+setWidth(value: string | number): void
+```
+
+<ParamField path="value" type="string | number" required>
+  Width value. Can be a number (cells), percentage string ("50%"), or "auto".
+</ParamField>
+
+**Example:**
+```typescript
+widget.setWidth(30);        // 30 cells
+widget.setWidth("50%");     // 50% of parent
+widget.setWidth("100%");    // Full width
+widget.setWidth("auto");    // Auto-size
+```
+
+### setHeight()
+
+Set widget height.
+
+```typescript
+setHeight(value: string | number): void
+```
+
+<ParamField path="value" type="string | number" required>
+  Height value. Can be a number (cells), percentage string ("50%"), or "auto".
+</ParamField>
+
+**Example:**
+```typescript
+widget.setHeight(10);       // 10 cells
+widget.setHeight("30%");    // 30% of parent
+widget.setHeight("auto");   // Auto-size
+```
+
+### setPadding()
+
+Set widget padding.
+
+```typescript
+setPadding(top: number, right: number, bottom: number, left: number): void
+```
+
+<ParamField path="top" type="number" required>
+  Top padding in cells
+</ParamField>
+
+<ParamField path="right" type="number" required>
+  Right padding in cells
+</ParamField>
+
+<ParamField path="bottom" type="number" required>
+  Bottom padding in cells
+</ParamField>
+
+<ParamField path="left" type="number" required>
+  Left padding in cells
+</ParamField>
+
+**Example:**
+```typescript
+widget.setPadding(1, 2, 1, 2); // Different padding on each side
+widget.setPadding(1, 1, 1, 1); // Uniform padding
+```
+
+### setMargin()
+
+Set widget margin.
+
+```typescript
+setMargin(top: number, right: number, bottom: number, left: number): void
+```
+
+<ParamField path="top" type="number" required>
+  Top margin in cells
+</ParamField>
+
+<ParamField path="right" type="number" required>
+  Right margin in cells
+</ParamField>
+
+<ParamField path="bottom" type="number" required>
+  Bottom margin in cells
+</ParamField>
+
+<ParamField path="left" type="number" required>
+  Left margin in cells
+</ParamField>
+
+### setGap()
+
+Set gap between children (for container widgets).
+
+```typescript
+setGap(rowGap: number, columnGap: number): void
+```
+
+<ParamField path="rowGap" type="number" required>
+  Gap between rows in cells
+</ParamField>
+
+<ParamField path="columnGap" type="number" required>
+  Gap between columns in cells
+</ParamField>
+
+**Example:**
+```typescript
+container.setGap(1, 2); // 1 cell row gap, 2 cell column gap
+```
+
+## Visual Style
+
+### setForeground()
+
+Set foreground (text) color.
+
+```typescript
+setForeground(color: string | number): void
+```
+
+<ParamField path="color" type="string | number" required>
+  Color value. Can be a hex string ("#FF0000"), named color ("red"), or terminal color code (196).
+</ParamField>
+
+**Example:**
+```typescript
+widget.setForeground("#89b4fa");    // Hex color
+widget.setForeground("cyan");       // Named color
+widget.setForeground(196);          // Terminal color code
+```
+
+### setBackground()
+
+Set background color.
+
+```typescript
+setBackground(color: string | number): void
+```
+
+<ParamField path="color" type="string | number" required>
+  Color value. Can be a hex string, named color, or terminal color code.
+</ParamField>
+
+### setBold()
+
+Set bold text style.
+
+```typescript
+setBold(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether bold should be enabled
+</ParamField>
+
+### setItalic()
+
+Set italic text style.
+
+```typescript
+setItalic(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether italic should be enabled
+</ParamField>
+
+### setUnderline()
+
+Set underline text style.
+
+```typescript
+setUnderline(enabled: boolean): void
+```
+
+<ParamField path="enabled" type="boolean" required>
+  Whether underline should be enabled
+</ParamField>
+
+### setBorderStyle()
+
+Set border style.
+
+```typescript
+setBorderStyle(style: "none" | "single" | "double" | "rounded" | "bold"): void
+```
+
+<ParamField path="style" type="string" required>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`
+</ParamField>
+
+**Example:**
+```typescript
+widget.setBorderStyle("rounded");  // Rounded corners
+widget.setBorderStyle("double");   // Double-line border
+widget.setBorderStyle("none");     // No border
+```
+
+### setOpacity()
+
+Set widget opacity.
+
+```typescript
+setOpacity(value: number): void
+```
+
+<ParamField path="value" type="number" required>
+  Opacity value from 0.0 (transparent) to 1.0 (opaque)
+</ParamField>
+
+## Animation
+
+### animate()
+
+Animate a style property over time.
+
+```typescript
+animate(options: AnimateOptions): number
+```
+
+<ParamField path="options.property" type="string" required>
+  Property to animate: `"opacity"`, `"fgColor"`, `"bgColor"`, `"borderColor"`, `"positionX"`, or `"positionY"`
+</ParamField>
+
+<ParamField path="options.target" type="number | string" required>
+  Target value (color for color properties, number for opacity/position)
+</ParamField>
+
+<ParamField path="options.duration" type="number" required>
+  Animation duration in milliseconds
+</ParamField>
+
+<ParamField path="options.easing" type="string">
+  Easing function: `"linear"`, `"easeIn"`, `"easeOut"`, `"easeInOut"`, `"cubicIn"`, `"cubicOut"`, `"elastic"`, or `"bounce"`. Default: `"linear"`.
+</ParamField>
+
+<ParamField path="options.loop" type="boolean">
+  If true, the animation reverses and repeats indefinitely (oscillates). Default: false.
+</ParamField>
+
+**Returns:** Animation handle (for cancellation).
+
+**Example:**
+```typescript
+// Fade in
+const fadeAnim = widget.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 500,
+  easing: "easeOut"
+});
+
+// Color transition
+const colorAnim = widget.animate({
+  property: "bgColor",
+  target: "#89b4fa",
+  duration: 300,
+  easing: "easeInOut"
+});
+
+// Pulsing effect
+const pulseAnim = widget.animate({
+  property: "opacity",
+  target: 0.5,
+  duration: 1000,
+  easing: "easeInOut",
+  loop: true
+});
+```
+
+### cancelAnimation()
+
+Cancel an active animation. The property retains its current value.
+
+```typescript
+cancelAnimation(animHandle: number): void
+```
+
+<ParamField path="animHandle" type="number" required>
+  Animation handle returned from animate()
+</ParamField>
+
+### Built-in Animation Helpers
+
+#### spinner()
+
+Start a built-in spinner animation that cycles through braille frames.
+
+```typescript
+spinner(options?: { interval?: number }): number
+```
+
+<ParamField path="options.interval" type="number">
+  Frame interval in milliseconds. Default: 80.
+</ParamField>
+
+**Returns:** Animation handle.
+
+**Example:**
+```typescript
+const spinnerAnim = loadingWidget.spinner({ interval: 100 });
+```
+
+#### progress()
+
+Start a built-in progress animation (opacity 0→1 over the given duration).
+
+```typescript
+progress(options: { duration: number; easing?: string }): number
+```
+
+<ParamField path="options.duration" type="number" required>
+  Animation duration in milliseconds
+</ParamField>
+
+<ParamField path="options.easing" type="string">
+  Easing function. Default: `"linear"`.
+</ParamField>
+
+**Returns:** Animation handle.
+
+#### pulse()
+
+Start a built-in pulse animation (opacity oscillates indefinitely).
+
+```typescript
+pulse(options: { duration: number; easing?: string }): number
+```
+
+<ParamField path="options.duration" type="number" required>
+  Animation cycle duration in milliseconds
+</ParamField>
+
+<ParamField path="options.easing" type="string">
+  Easing function. Default: `"easeInOut"`.
+</ParamField>
+
+**Returns:** Animation handle.
+
+## Focus
+
+### setFocusable()
+
+Set whether this widget can receive focus.
+
+```typescript
+setFocusable(focusable: boolean): void
+```
+
+<ParamField path="focusable" type="boolean" required>
+  Whether the widget should be focusable
+</ParamField>
+
+### focus()
+
+Move focus to this widget.
+
+```typescript
+focus(): void
+```
+
+**Example:**
+```typescript
+const input = new Input({ width: 30 });
+input.setFocusable(true);
+input.focus(); // Give focus to this input
+```
+
+## Accessibility
+
+### setRole()
+
+Set the accessibility role for this widget.
+
+```typescript
+setRole(role: number): void
+```
+
+<ParamField path="role" type="number" required>
+  Accessibility role code (use AccessibilityRole constants)
+</ParamField>
+
+**Example:**
+```typescript
+import { AccessibilityRole } from "kraken-tui";
+
+widget.setRole(AccessibilityRole.Button);
+```
+
+### setLabel()
+
+Set the accessibility label for this widget.
+
+```typescript
+setLabel(label: string): void
+```
+
+<ParamField path="label" type="string" required>
+  Accessibility label text
+</ParamField>
+
+**Example:**
+```typescript
+button.setLabel("Submit form");
+```
+
+### setDescription()
+
+Set the accessibility description for this widget.
+
+```typescript
+setDescription(desc: string): void
+```
+
+<ParamField path="desc" type="string" required>
+  Accessibility description text
+</ParamField>
+
+**Example:**
+```typescript
+input.setDescription("Enter your email address");
+```
+
+## Complete Example
+
+```typescript
+import { Kraken, Box, Text, Input, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+
+// Create a container with layout
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 2,
+  gap: 1,
+  bg: "#1e1e2e"
+});
+
+// Create a header with animation
+const header = new Text({
+  content: "Welcome to Kraken TUI",
+  bold: true,
+  fg: "cyan"
+});
+header.setWidth("100%");
+header.setHeight(3);
+header.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 500,
+  easing: "easeOut"
+});
+
+// Create an input with focus
+const input = new Input({
+  width: 40,
+  height: 3,
+  border: "rounded",
+  fg: "white"
+});
+input.setFocusable(true);
+input.setLabel("Username input");
+input.focus();
+
+// Build the tree
+container.append(header);
+container.append(input);
+app.setRoot(container);
+
+// Event loop
+let running = true;
+while (running) {
+  app.readInput(16);
+  
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+    }
+  }
+  
+  if (!running) break;
+  app.render();
+}
+
+app.shutdown();
+```

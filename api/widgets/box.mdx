@@ -1,0 +1,235 @@
+---
+title: "Box"
+description: "Container widget for layout and composition with Flexbox properties"
+---
+
+# Box
+
+The `Box` widget is a flexible container for layout and composition. It supports CSS Flexbox properties like `flexDirection`, `justifyContent`, `alignItems`, `gap`, and `padding`, making it the primary building block for structured terminal UIs.
+
+## Constructor
+
+```typescript
+import { Box } from "kraken-tui";
+
+const box = new Box(options);
+```
+
+### Options
+
+<ParamField path="width" type="string | number" optional>
+  Width of the box. Can be a percentage ("100%"), fixed number (40), or dimension string ("50%").
+</ParamField>
+
+<ParamField path="height" type="string | number" optional>
+  Height of the box. Same format as width.
+</ParamField>
+
+<ParamField path="flexDirection" type="string" optional>
+  Flex layout direction: `"row"` or `"column"`. Defaults to `"column"`.
+</ParamField>
+
+<ParamField path="justifyContent" type="string" optional>
+  Alignment along the main axis. Options: `"flex-start"`, `"flex-end"`, `"center"`, `"space-between"`, `"space-around"`, `"space-evenly"`.
+</ParamField>
+
+<ParamField path="alignItems" type="string" optional>
+  Alignment along the cross axis. Options: `"flex-start"`, `"flex-end"`, `"center"`, `"stretch"`, `"baseline"`.
+</ParamField>
+
+<ParamField path="gap" type="number" optional>
+  Spacing between child widgets (applies to both row and column gaps).
+</ParamField>
+
+<ParamField path="padding" type="number | [number, number, number, number]" optional>
+  Internal spacing. Single number applies to all sides. Array specifies `[top, right, bottom, left]`.
+</ParamField>
+
+<ParamField path="border" type="string" optional>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`. Defaults to `"none"`.
+</ParamField>
+
+<ParamField path="fg" type="string | number" optional>
+  Foreground color. Accepts hex strings (`"#FF0000"`), color names (`"red"`), or 256-color codes (196).
+</ParamField>
+
+<ParamField path="bg" type="string | number" optional>
+  Background color. Same format as foreground color.
+</ParamField>
+
+## Methods
+
+Box inherits all methods from the [Widget](/api/widget) base class, including:
+
+- `append(child)` — Add a child widget
+- `insertChild(child, index)` — Insert a child at specific position
+- `removeChild(child)` — Remove a child widget
+- `setVisible(visible)` — Show or hide the box
+- `destroy()` — Destroy this widget
+- `destroySubtree()` — Destroy this widget and all descendants
+
+See the [Widget API documentation](/api/widget) for the complete list of inherited methods.
+
+## Usage Examples
+
+### Basic Container
+
+```typescript
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  padding: 2,
+  border: "single"
+});
+```
+
+### Horizontal Layout
+
+```typescript
+const row = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 2,
+  justifyContent: "space-between"
+});
+
+row.append(leftPanel);
+row.append(rightPanel);
+```
+
+### Centered Content
+
+```typescript
+const centered = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  justifyContent: "center",
+  alignItems: "center"
+});
+
+centered.append(content);
+```
+
+### From Demo Example
+
+```typescript
+// Root container with column layout and spacing
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+// Horizontal row for side-by-side widgets
+const middleRow = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 2,
+});
+
+middleRow.append(inputLabel);
+middleRow.append(input);
+middleRow.append(selectLabel);
+middleRow.append(select);
+
+root.append(middleRow);
+```
+
+## JSX Usage
+
+```tsx
+import { render } from "kraken-tui";
+import { jsx, jsxs } from "kraken-tui/jsx-runtime";
+
+const tree = jsxs("Box", {
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+  bg: "#1e1e2e",
+  children: [
+    jsx("Text", { content: "Header" }),
+    jsx("Text", { content: "Content" }),
+  ],
+});
+
+const root = render(tree, app);
+```
+
+## Common Patterns
+
+### Dashboard Layout
+
+```typescript
+const dashboard = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  gap: 1
+});
+
+// Header
+const header = new Box({ width: "100%", height: 3, border: "single" });
+dashboard.append(header);
+
+// Main content area
+const main = new Box({ width: "100%", flexDirection: "row", gap: 2 });
+const sidebar = new Box({ width: 30 });
+const content = new Box({ width: "100%" });
+main.append(sidebar);
+main.append(content);
+dashboard.append(main);
+
+// Footer
+const footer = new Box({ width: "100%", height: 1 });
+dashboard.append(footer);
+```
+
+### Card Component
+
+```typescript
+function createCard(title: string, content: string) {
+  const card = new Box({
+    border: "rounded",
+    padding: 1,
+    gap: 1,
+    bg: "#2e3440"
+  });
+
+  const titleText = new Text({
+    content: title,
+    bold: true,
+    fg: "#88c0d0"
+  });
+
+  const contentText = new Text({
+    content: content,
+    fg: "#d8dee9"
+  });
+
+  card.append(titleText);
+  card.append(contentText);
+
+  return card;
+}
+```
+
+## Best Practices
+
+- Use `flexDirection: "column"` for vertical stacking (default)
+- Use `flexDirection: "row"` for horizontal layouts
+- Apply `gap` instead of manual spacing for consistent margins
+- Use percentage widths (`"100%"`) for responsive layouts
+- Set explicit heights for fixed-size containers
+- Combine `justifyContent` and `alignItems` for precise positioning
+- Use nested boxes to create complex layouts
+
+## See Also
+
+- [Widget Base Class](/api/widget) — Inherited methods and properties
+- [Layout Guide](/concepts/layout) — Understanding Flexbox layout
+- [Styling](/api/styling/layout) — Layout property details

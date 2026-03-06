@@ -1,0 +1,494 @@
+---
+title: "Widgets"
+description: "Composable building blocks for terminal interfaces"
+---
+
+## Overview
+
+Widgets are the composable visual building blocks in Kraken TUI. Each widget is a native object referenced by an opaque handle, with a TypeScript wrapper providing ergonomic methods.
+
+<Info>
+Widgets follow the **Composite Pattern** — containers can hold other widgets, enabling arbitrary nesting depth.
+</Info>
+
+## Available Widgets
+
+Kraken TUI provides six core widget types:
+
+<CardGroup cols={2}>
+  <Card title="Box" icon="square">
+    Container for layout and composition
+  </Card>
+  <Card title="Text" icon="font">
+    Display text with rich formatting
+  </Card>
+  <Card title="Input" icon="keyboard">
+    Single-line text input
+  </Card>
+  <Card title="Select" icon="list">
+    Dropdown option selector
+  </Card>
+  <Card title="ScrollBox" icon="scroll">
+    Scrollable container with overflow
+  </Card>
+  <Card title="TextArea" icon="text">
+    Multi-line text editor
+  </Card>
+</CardGroup>
+
+## Widget Lifecycle
+
+### Creation
+
+Widgets are created via their constructors, which accept configuration objects:
+
+```typescript
+import { Box, Text } from "kraken-tui";
+
+const container = new Box({
+  width: "100%",
+  height: 10,
+  flexDirection: "column",
+  padding: 1,
+});
+
+const label = new Text({
+  content: "Hello, Kraken!",
+  fg: "#00FF00",
+  bold: true,
+});
+```
+
+Under the hood:
+1. TypeScript calls `tui_create_node(node_type)` via FFI
+2. Native Core allocates a handle, creates TuiNode struct
+3. Handle returned to TypeScript, wrapped in Widget instance
+
+### Composition
+
+Widgets are composed into a tree via parent-child relationships:
+
+```typescript
+container.append(label);
+```
+
+**Rules:**
+- Containers (`Box`, `ScrollBox`) can have children
+- Leaf widgets (`Text`, `Input`, `Select`, `TextArea`) **cannot** have children
+- A widget can only have one parent
+- Appending a widget that already has a parent reparents it
+
+### Destruction
+
+Widgets must be explicitly destroyed when no longer needed:
+
+```typescript
+// Destroy single widget (orphans children)
+label.destroy();
+
+// Destroy widget and entire subtree (v2+)
+container.destroySubtree();
+```
+
+<Warning>
+Memory leaks occur if widgets are not destroyed. Always call `destroy()` or `destroySubtree()` during cleanup.
+</Warning>
+
+## Box Widget
+
+The fundamental container for layout and composition.
+
+```typescript
+const box = new Box({
+  width: "100%",
+  height: 20,
+  flexDirection: "column",
+  gap: 1,
+  padding: 2,
+  border: "rounded",
+  bg: "#1e1e2e",
+});
+```
+
+**Properties:**
+- Layout: `width`, `height`, `padding`, `margin`, `gap`
+- Flexbox: `flexDirection` (row | column), `alignItems`, `justifyContent`
+- Visual: `border`, `bg`, `fg`, `opacity`
+- Can contain any number of children
+
+**Use Cases:**
+- Layout containers (rows, columns, grids)
+- Visual grouping with borders
+- Spacing and alignment control
+
+## Text Widget
+
+Displays static or formatted text content.
+
+```typescript
+const text = new Text({
+  content: "# Welcome\n\n**Bold** and *italic* text.",
+  format: "markdown",
+  fg: "cyan",
+  width: 40,
+  height: 5,
+});
+```
+
+**Content Formats:**
+- `plain` — Raw text (default)
+- `markdown` — Parsed via pulldown-cmark
+- `code` — Syntax highlighted (requires `language` property)
+
+**Example: Syntax Highlighting**
+
+```typescript
+const codeBlock = new Text({
+  content: `function hello() {\n  console.log("Hello!");\n}`,
+  format: "code",
+  language: "javascript",
+  width: 50,
+  height: 5,
+});
+```
+
+<Note>
+Markdown and syntax highlighting are parsed **in the Native Core** for performance. No overhead in the TypeScript layer.
+</Note>
+
+## Input Widget
+
+Single-line text input with cursor navigation.
+
+```typescript
+const input = new Input({
+  width: 30,
+  height: 3,
+  border: "rounded",
+  fg: "white",
+  maxLength: 40,
+});
+input.setFocusable(true);
+```
+
+**Features:**
+- Cursor movement (left/right, home/end)
+- Character insertion and deletion (backspace, delete)
+- Password masking via `maskChar`
+- Maximum length enforcement
+- Focus-aware styling
+
+**Event Handling:**
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === input.handle) {
+    const value = input.getValue();
+    console.log("Submitted:", value);
+  }
+}
+```
+
+## Select Widget
+
+Dropdown option selector with keyboard navigation.
+
+```typescript
+const select = new Select({
+  options: ["Dark Mode", "Light Mode", "Solarized"],
+  width: 25,
+  height: 5,
+  border: "single",
+  fg: "white",
+});
+select.setFocusable(true);
+```
+
+**Features:**
+- Arrow key navigation (up/down)
+- Enter to submit selection
+- Dynamic option management (add, remove, clear)
+- Scroll when options exceed height
+
+**Option Management:**
+
+```typescript
+select.addOption("Nord");
+select.removeOption(2);
+select.clearOptions();
+
+const idx = select.getSelected();
+const option = select.getOption(idx);
+```
+
+## ScrollBox Widget
+
+Scrollable container for content that exceeds bounds.
+
+```typescript
+const scrollBox = new ScrollBox({
+  width: "100%",
+  height: 12,
+  border: "single",
+});
+
+const longText = new Text({
+  content: "...".repeat(100),
+  width: "100%",
+  height: 40,
+});
+scrollBox.append(longText);
+```
+
+**Constraints:**
+- **Must have exactly one child**
+- Child can be any widget type
+- Scroll position maintained across renders
+
+**Scrolling:**
+- Mouse wheel (when supported)
+- Keyboard (when focused): arrow keys, page up/down
+
+## TextArea Widget
+
+Multi-line text editor with 2D cursor navigation.
+
+```typescript
+const textarea = new TextArea({
+  width: 50,
+  height: 15,
+  border: "rounded",
+  wrapMode: "soft",
+});
+textarea.setContent("Line 1\nLine 2\nLine 3");
+textarea.setFocusable(true);
+```
+
+**Features:**
+- 2D cursor (row/column) with arrow key navigation
+- Multi-line editing (insert, delete, newline)
+- Wrap modes: `off`, `soft`, `hard`
+- Viewport scrolling when content exceeds bounds
+
+**Cursor Control:**
+
+```typescript
+textarea.setCursor(2, 5);  // Row 2, Column 5
+const [row, col] = textarea.getCursor();
+```
+
+## Widget Hierarchy Example
+
+A complete dashboard layout:
+
+```typescript
+const app = Kraken.init();
+
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+});
+
+const header = new Text({
+  content: "# Dashboard",
+  format: "markdown",
+  fg: "cyan",
+  height: 3,
+});
+
+const content = new Box({
+  width: "100%",
+  flexDirection: "row",
+  gap: 2,
+});
+
+const sidebar = new Box({
+  width: 30,
+  border: "rounded",
+  padding: 1,
+});
+
+const main = new Box({
+  width: "100%",
+  border: "rounded",
+  padding: 1,
+});
+
+content.append(sidebar);
+content.append(main);
+
+root.append(header);
+root.append(content);
+
+app.setRoot(root);
+```
+
+**Tree Structure:**
+```
+Box (root)
+├─ Text (header)
+└─ Box (content)
+   ├─ Box (sidebar)
+   └─ Box (main)
+```
+
+## Common Widget Methods
+
+All widgets inherit base methods from the `Widget` class:
+
+### Tree Manipulation
+
+```typescript
+parent.append(child);           // Add child to end
+parent.insertChild(child, 0);   // Insert at index
+parent.removeChild(child);      // Remove specific child
+const count = parent.childCount(); // Get child count
+```
+
+### Visibility
+
+```typescript
+widget.setVisible(false);       // Hide widget
+const visible = widget.isVisible(); // Query visibility
+```
+
+### Layout
+
+```typescript
+widget.setWidth("50%");
+widget.setHeight(20);
+widget.setPadding(1, 2, 1, 2);  // top, right, bottom, left
+widget.setMargin(0, 0, 1, 0);
+widget.setGap(1, 2);            // row gap, column gap
+```
+
+### Styling
+
+```typescript
+widget.setForeground("#00FF00");
+widget.setBackground("#1e1e2e");
+widget.setBold(true);
+widget.setItalic(true);
+widget.setUnderline(true);
+widget.setBorderStyle("rounded");
+widget.setOpacity(0.8);
+```
+
+### Focus
+
+```typescript
+widget.setFocusable(true);
+widget.focus();                 // Manually focus
+```
+
+### Dirty Marking
+
+```typescript
+widget.markDirty();             // Force re-render
+```
+
+<Tip>
+Call `markDirty()` when external state changes require a visual update. The dirty flag propagates up the tree to the root.
+</Tip>
+
+## Widget Composition Patterns
+
+### Card Pattern
+
+```typescript
+function Card({ title, content }: { title: string; content: string }) {
+  const card = new Box({
+    border: "rounded",
+    padding: 1,
+    gap: 1,
+  });
+  
+  const titleWidget = new Text({
+    content: title,
+    bold: true,
+    fg: "cyan",
+  });
+  
+  const contentWidget = new Text({
+    content,
+    fg: "white",
+  });
+  
+  card.append(titleWidget);
+  card.append(contentWidget);
+  
+  return card;
+}
+```
+
+### Form Pattern
+
+```typescript
+const form = new Box({
+  flexDirection: "column",
+  gap: 1,
+});
+
+function addField(label: string, input: Input) {
+  const row = new Box({ flexDirection: "row", gap: 1 });
+  const labelWidget = new Text({ content: label, width: 15 });
+  row.append(labelWidget);
+  row.append(input);
+  form.append(row);
+}
+
+addField("Name:", new Input({ width: 30 }));
+addField("Email:", new Input({ width: 30 }));
+```
+
+## Performance Considerations
+
+### Dirty Flag Optimization
+
+Only changed widgets are re-rendered:
+
+```typescript
+// Efficient: Only text widget marked dirty
+text.setContent("New content");
+app.render(); // Only text cell region recomputed
+```
+
+### Avoid Excessive Nesting
+
+Deeply nested layouts increase traversal cost:
+
+```typescript
+// Avoid
+Box → Box → Box → Box → Box → Text (depth 6)
+
+// Prefer
+Box → Box → Text (depth 3)
+```
+
+### Batch Style Updates
+
+Multiple property changes are batched automatically:
+
+```typescript
+text.setForeground("red");
+text.setBackground("black");
+text.setBold(true);
+// Single dirty mark + render pass
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Layout" icon="table-layout" href="/concepts/layout">
+    Learn about Flexbox layout properties
+  </Card>
+  <Card title="Styling" icon="palette" href="/concepts/styling">
+    Explore color and text decoration
+  </Card>
+  <Card title="Events" icon="bolt" href="/concepts/events">
+    Handle user input and interactions
+  </Card>
+</CardGroup>

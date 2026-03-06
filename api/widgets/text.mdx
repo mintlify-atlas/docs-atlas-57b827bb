@@ -1,0 +1,279 @@
+---
+title: "Text"
+description: "Display text content with formatting, Markdown, and syntax highlighting"
+---
+
+# Text
+
+The `Text` widget displays static or dynamic text content with support for plain text, Markdown rendering, and syntax-highlighted code blocks. It supports text formatting flags like bold, italic, and underline.
+
+## Constructor
+
+```typescript
+import { Text } from "kraken-tui";
+
+const text = new Text(options);
+```
+
+### Options
+
+<ParamField path="content" type="string" optional>
+  Text content to display. Can be multi-line with `\n` characters.
+</ParamField>
+
+<ParamField path="format" type="string" optional>
+  Content format: `"plain"` (default), `"markdown"`, or `"code"`. Markdown format renders rich text. Code format requires the `language` option.
+</ParamField>
+
+<ParamField path="language" type="string" optional>
+  Syntax highlighting language for code format. Examples: `"typescript"`, `"rust"`, `"json"`, `"bash"`.
+</ParamField>
+
+<ParamField path="fg" type="string | number" optional>
+  Foreground (text) color. Accepts hex strings (`"#FF0000"`), color names (`"cyan"`), or 256-color codes.
+</ParamField>
+
+<ParamField path="bg" type="string | number" optional>
+  Background color. Same format as foreground color.
+</ParamField>
+
+<ParamField path="bold" type="boolean" optional>
+  Enable bold text style. Defaults to `false`.
+</ParamField>
+
+<ParamField path="italic" type="boolean" optional>
+  Enable italic text style. Defaults to `false`.
+</ParamField>
+
+<ParamField path="underline" type="boolean" optional>
+  Enable underline text style. Defaults to `false`.
+</ParamField>
+
+## Methods
+
+### Instance Methods
+
+<ResponseField name="setContent" type="(text: string) => void">
+  Update the displayed text content.
+
+  ```typescript
+  text.setContent("New content");
+  ```
+</ResponseField>
+
+<ResponseField name="getContent" type="() => string">
+  Retrieve the current text content.
+
+  ```typescript
+  const content = text.getContent();
+  ```
+</ResponseField>
+
+<ResponseField name="setCodeLanguage" type="(language: string) => void">
+  Set the syntax highlighting language. Only applies when format is `"code"`.
+
+  ```typescript
+  text.setCodeLanguage("rust");
+  ```
+</ResponseField>
+
+### Inherited Methods
+
+Text inherits all methods from the [Widget](/api/widget) base class, including:
+
+- `setForeground(color)` — Update text color
+- `setBackground(color)` — Update background color
+- `setBold(enabled)` — Toggle bold style
+- `setItalic(enabled)` — Toggle italic style
+- `setUnderline(enabled)` — Toggle underline style
+- `setVisible(visible)` — Show or hide the text
+- `destroy()` — Destroy this widget
+
+See the [Widget API documentation](/api/widget) for the complete list.
+
+## Usage Examples
+
+### Plain Text
+
+```typescript
+const text = new Text({
+  content: "Hello, Kraken!",
+  fg: "white"
+});
+```
+
+### Styled Text
+
+```typescript
+const header = new Text({
+  content: "Dashboard",
+  bold: true,
+  fg: "cyan",
+  bg: "#1e1e2e"
+});
+```
+
+### Markdown Rendering
+
+```typescript
+const markdown = new Text({
+  content: "# Kraken TUI Demo\n\n**Interactive dashboard** — press *Tab* to cycle focus.",
+  format: "markdown",
+  fg: "cyan"
+});
+markdown.setWidth("100%");
+markdown.setHeight(4);
+```
+
+### Syntax Highlighted Code
+
+```typescript
+const code = new Text({
+  content: `const app = Kraken.init();
+const root = new Box({ width: "100%" });
+app.setRoot(root);`,
+  format: "code",
+  language: "typescript"
+});
+```
+
+### Dynamic Content Updates
+
+```typescript
+const status = new Text({ content: "Idle", fg: "green" });
+
+// Later, update the status
+status.setContent("Processing...");
+status.setForeground("yellow");
+
+// After completion
+status.setContent("Complete");
+status.setForeground("green");
+```
+
+### From Demo Example
+
+```typescript
+const header = new Text({
+  content: "# Kraken TUI Demo\n\n**Interactive dashboard** — press *Tab* to cycle focus, *Escape* to quit.",
+  format: "markdown",
+  fg: "cyan",
+});
+header.setWidth("100%");
+header.setHeight(4);
+
+const statusBar = new Text({
+  content: "[Tab] Focus  [Esc] Quit  [Arrows] Select option  [Type] Input text",
+  fg: "bright-black",
+});
+statusBar.setWidth("100%");
+statusBar.setHeight(1);
+```
+
+## JSX Usage
+
+```tsx
+import { render, signal } from "kraken-tui";
+import { jsx } from "kraken-tui/jsx-runtime";
+
+const statusText = signal("Ready");
+
+const tree = jsx("Text", {
+  content: statusText,
+  fg: "#89b4fa",
+  bold: true,
+  width: "100%",
+  height: 1
+});
+
+// Update content via signal
+statusText.value = "Processing...";
+```
+
+## Common Patterns
+
+### Label Component
+
+```typescript
+function createLabel(text: string, color: string) {
+  const label = new Text({
+    content: text,
+    bold: true,
+    fg: color
+  });
+  label.setHeight(1);
+  return label;
+}
+
+const nameLabel = createLabel("Name:", "green");
+```
+
+### Status Line
+
+```typescript
+const statusLine = new Text({
+  content: "Ready",
+  fg: "bright-black"
+});
+statusLine.setWidth("100%");
+statusLine.setHeight(1);
+
+function updateStatus(message: string, color: string) {
+  statusLine.setContent(message);
+  statusLine.setForeground(color);
+}
+
+updateStatus("Processing...", "yellow");
+```
+
+### Multi-line Content
+
+```typescript
+const description = new Text({
+  content: [
+    "Line 1: Introduction",
+    "Line 2: Details",
+    "Line 3: Conclusion"
+  ].join("\n"),
+  fg: "white"
+});
+description.setWidth("100%");
+```
+
+## Best Practices
+
+- Set explicit `width` and `height` for layout-critical text elements
+- Use Markdown format for headers and formatted content
+- Use `format: "code"` with `language` for syntax-highlighted code blocks
+- Update content with `setContent()` instead of recreating widgets
+- Use text formatting (bold, italic, underline) sparingly for emphasis
+- Combine with color changes for dynamic status indicators
+- Keep multi-line content readable by setting appropriate height
+
+## Markdown Features
+
+When `format: "markdown"` is set, the following Markdown syntax is supported:
+
+- **Headers:** `# H1`, `## H2`, `### H3`
+- **Bold:** `**bold**`
+- **Italic:** `*italic*`
+- **Code:** `` `inline code` ``
+- **Lists:** Bullet and numbered lists
+- **Links:** `[text](url)` (rendered as styled text)
+
+## Syntax Highlighting Languages
+
+Supported languages for `format: "code"`:
+
+- `typescript`, `javascript`, `tsx`, `jsx`
+- `rust`, `python`, `go`, `java`, `c`, `cpp`
+- `bash`, `shell`, `sh`
+- `json`, `yaml`, `toml`, `xml`
+- `html`, `css`, `markdown`
+- And many more via the underlying syntax highlighting engine
+
+## See Also
+
+- [Widget Base Class](/api/widget) — Inherited methods and properties
+- [Styling Guide](/concepts/styling) — Text formatting and colors
+- [Colors Reference](/api/styling/colors) — Color values and formats

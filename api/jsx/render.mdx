@@ -1,0 +1,310 @@
+---
+title: 'render'
+description: 'Reconciler functions for mounting and unmounting JSX trees'
+icon: 'layer-group'
+---
+
+The reconciler provides core functions for mounting JSX trees into Kraken TUI applications, managing the lifecycle of widgets, and handling reactive updates via signals.
+
+## render
+
+Mount a JSX tree and set it as the application root.
+
+```typescript
+function render(element: VNode, app: Kraken): Instance
+```
+
+<ParamField path="element" type="VNode" required>
+  The root JSX element to render. Must resolve to a native widget (cannot be a Fragment or component that returns a Fragment).
+</ParamField>
+
+<ParamField path="app" type="Kraken" required>
+  The Kraken application instance.
+</ParamField>
+
+<ParamField path="returns" type="Instance">
+  The mounted instance, containing the widget handle and internal bookkeeping for updates and cleanup.
+</ParamField>
+
+### Usage
+
+```tsx
+import { Kraken, render, signal } from 'kraken-tui';
+
+const app = Kraken.init();
+const count = signal(0);
+
+const root = render(
+  <Box width="100%" height="100%" padding={2}>
+    <Text content={count} fg="#89b4fa" />
+  </Box>,
+  app
+);
+
+// Later: update the signal to trigger reactive re-render
+count.value++;
+```
+
+### Throws
+
+- **Error**: If the root element is a Fragment or resolves to a Fragment. Fragments have no native widget and cannot be used as the application root.
+
+---
+
+## mount
+
+Mount a VNode, creating the native widget and binding props. Children are mounted recursively.
+
+```typescript
+function mount(vnode: VNode, parentInstance: Instance | null): Instance
+```
+
+<ParamField path="vnode" type="VNode" required>
+  The virtual node to mount.
+</ParamField>
+
+<ParamField path="parentInstance" type="Instance | null" required>
+  The parent instance. Use `null` for root elements.
+</ParamField>
+
+<ParamField path="returns" type="Instance">
+  The mounted instance with widget handle and children.
+</ParamField>
+
+### Behavior
+
+- **Fragments**: Children are mounted with the nearest widget-bearing ancestor as their parent. The Fragment itself has no native widget.
+- **Components**: Function components are invoked with props (including `children`), and the returned VNode is mounted.
+- **Intrinsic elements**: Native widgets (`Box`, `Text`, `Input`, etc.) are created via FFI.
+- **Signal props**: Wrapped in `effect()` to automatically update the widget when the signal changes.
+- **Static props**: Applied once at mount time.
+- **Ref callbacks**: Invoked with the created widget after mounting.
+
+### Example
+
+```tsx
+import { mount } from 'kraken-tui';
+
+const parentInstance = null; // root-level mount
+const vnode = <Text content="Hello" fg="#a6e3a1" />;
+const instance = mount(vnode, parentInstance);
+
+console.log(instance.widget.handle); // Native widget handle
+```
+
+<Warning>
+  Typically, you should use `render()` for mounting the root tree. Use `mount()` directly only when implementing custom reconciliation logic.
+</Warning>
+
+---
+
+## unmount
+
+Unmount an instance: dispose effects, destroy event handlers, and destroy the native widget subtree.
+
+```typescript
+function unmount(instance: Instance): void
+```
+
+<ParamField path="instance" type="Instance" required>
+  The instance to unmount.
+</ParamField>
+
+### Cleanup Order
+
+1. **Dispose effects**: All signal effects are disposed to prevent FFI calls after native destruction.
+2. **Remove event handlers**: Event registry entries are cleared.
+3. **Destroy native nodes**: For widget-bearing instances, `destroySubtree()` handles the entire subtree in one FFI call. For Fragments, children are destroyed individually.
+
+### Example
+
+```tsx
+import { render, unmount } from 'kraken-tui';
+
+const app = Kraken.init();
+const root = render(
+  <Box width="100%" height="100%">
+    <Text content="Temporary UI" />
+  </Box>,
+  app
+);
+
+// Later: tear down the entire tree
+unmount(root);
+app.shutdown();
+```
+
+<Note>
+  Effects are disposed **before** native destruction to ensure signals don't attempt to update destroyed widgets.
+</Note>
+
+---
+
+## reconcileChildren
+
+Reconcile old children against new VNodes using keyed diffing.
+
+```typescript
+function reconcileChildren(
+  parentInstance: Instance,
+  newVNodes: VNode[]
+): void
+```
+
+<ParamField path="parentInstance" type="Instance" required>
+  The parent instance whose children will be reconciled.
+</ParamField>
+
+<ParamField path="newVNodes" type="VNode[]" required>
+  The new child VNodes to reconcile against the current children.
+</ParamField>
+
+### Algorithm
+
+1. **Build key map**: Create a map of `key → Instance` from existing children. Keys default to array index if not explicitly provided.
+2. **Walk new VNodes**: For each new VNode:
+   - If a matching key exists, reuse and update the instance.
+   - If no match, mount a new instance.
+3. **Unmount removed**: Any old instances not matched are unmounted.
+4. **Fix ordering**: Use `insertChild()` FFI calls to reorder native children to match the new VNode order.
+
+### Keying Strategy
+
+```tsx
+// Explicit keys (recommended for dynamic lists)
+{items.map(item => (
+  <Text key={item.id} content={item.name} />
+))}
+
+// Implicit keys (positional index)
+<Box>
+  <Text content="First" />  {/* key: 0 */}
+  <Text content="Second" /> {/* key: 1 */}
+</Box>
+```
+
+<Tip>
+  Use explicit `key` props when rendering dynamic lists to enable efficient reconciliation and preserve widget state across reorders.
+</Tip>
+
+### Example
+
+```tsx
+import { reconcileChildren } from 'kraken-tui';
+
+// Manually trigger reconciliation (typically done automatically by signal updates)
+const newChildren = [
+  <Text key="a" content="Item A" />,
+  <Text key="b" content="Item B" />,
+];
+
+reconcileChildren(parentInstance, newChildren);
+```
+
+<Warning>
+  This is a low-level API. Signal-driven updates automatically trigger reconciliation when reactive props change.
+</Warning>
+
+---
+
+## getEventHandlers
+
+Retrieve the event handler map for a widget by its handle.
+
+```typescript
+function getEventHandlers(handle: number): Map<string, EventHandler> | undefined
+```
+
+<ParamField path="handle" type="number" required>
+  The widget handle.
+</ParamField>
+
+<ParamField path="returns" type="Map<string, EventHandler> | undefined">
+  A map of event prop names (`onKey`, `onMouse`, etc.) to handler functions, or `undefined` if the widget has no handlers.
+</ParamField>
+
+### Usage
+
+This function is used internally by `dispatchToJsxHandlers()` in the event loop. You may use it for custom event dispatch logic.
+
+```tsx
+import { getEventHandlers } from 'kraken-tui';
+
+const handlers = getEventHandlers(widget.handle);
+if (handlers) {
+  const onKeyHandler = handlers.get('onKey');
+  if (onKeyHandler) {
+    onKeyHandler(event);
+  }
+}
+```
+
+---
+
+## Real-World Example
+
+From `migration-jsx.tsx`:
+
+```tsx
+import {
+  Kraken,
+  signal,
+  render,
+  createLoop,
+  KeyCode,
+} from 'kraken-tui';
+
+const statusText = signal("[Tab] Focus  [Esc] Quit");
+const rootBg = signal("#1e1e2e");
+const fgColor = signal("#cdd6f4");
+
+const tree = (
+  <Box
+    width="100%"
+    height="100%"
+    flexDirection="column"
+    padding={1}
+    gap={1}
+    bg={rootBg}
+  >
+    <Text
+      key="header"
+      content="# Kraken TUI Demo (JSX)"
+      format="markdown"
+      fg="#89b4fa"
+      width="100%"
+      height={4}
+    />
+    <Text
+      key="status"
+      content={statusText}
+      fg="#585b70"
+      width="100%"
+      height={1}
+    />
+  </Box>
+);
+
+const app = Kraken.init();
+const root = render(tree, app);
+
+const loop = createLoop({
+  app,
+  onEvent(event) {
+    if (event.type === 'key' && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+---
+
+## See Also
+
+- [Signals](/api/jsx/signals) — Reactive primitives for state management
+- [Components](/api/jsx/components) — Component patterns and prop interfaces
+- [Event Loop](/api/jsx/loop) — Animation-aware event loop utilities

@@ -1,0 +1,142 @@
+---
+title: Colors
+description: Color formats, parsing, and encoding in Kraken TUI
+---
+
+## Overview
+
+Kraken TUI supports multiple color formats that are automatically parsed and encoded into a u32 format for efficient FFI communication. The color system supports RGB truecolor, 256-color palette indices, and named ANSI colors.
+
+## Color Encoding
+
+Colors are encoded as u32 values with a tag byte in bits 31-24:
+
+- `0x00000000` - Default (terminal default color)
+- `0x01RRGGBB` - RGB truecolor (24-bit)
+- `0x020000XX` - Indexed color (0-255 palette index)
+
+## Supported Formats
+
+### Hex Colors
+
+RGB colors in hexadecimal format:
+
+```typescript
+widget.setForeground("#FF0000");  // Red
+widget.setBackground("#00FF00");  // Green
+widget.setForeground("#0080FF");  // Blue
+```
+
+Short hex format (3 digits) is also supported:
+
+```typescript
+widget.setForeground("#F00");  // Expands to #FF0000
+widget.setForeground("#0F0");  // Expands to #00FF00
+```
+
+### Named Colors
+
+Standard ANSI color names:
+
+| Color Name | ANSI Index |
+|------------|------------|
+| `black` | 0 |
+| `red` | 1 |
+| `green` | 2 |
+| `yellow` | 3 |
+| `blue` | 4 |
+| `magenta` | 5 |
+| `cyan` | 6 |
+| `white` | 7 |
+| `bright-black` | 8 |
+| `bright-red` | 9 |
+| `bright-green` | 10 |
+| `bright-yellow` | 11 |
+| `bright-blue` | 12 |
+| `bright-magenta` | 13 |
+| `bright-cyan` | 14 |
+| `bright-white` | 15 |
+
+```typescript
+const text = new Text({ content: "Hello", fg: "cyan" });
+text.setBackground("bright-black");
+```
+
+### Numeric Palette Indices
+
+Direct 256-color palette indices (0-255):
+
+```typescript
+widget.setForeground(196);  // Bright red from 256-color palette
+widget.setBackground(233);  // Dark gray
+```
+
+### Default Color
+
+Use `0`, `"default"`, or an empty string to reset to terminal default:
+
+```typescript
+widget.setForeground("default");
+widget.setBackground(0);
+widget.setForeground("");  // Also defaults
+```
+
+## parseColor() Function
+
+The `parseColor()` function in `style.ts` converts developer-friendly formats into the u32 encoding:
+
+```typescript
+import { parseColor } from "kraken-tui/style";
+
+parseColor("#FF0000");      // → 0x01FF0000 (RGB)
+parseColor("red");          // → 0x02000001 (indexed)
+parseColor(196);            // → 0x020000C4 (indexed)
+parseColor("default");      // → 0x00000000 (default)
+```
+
+## Usage Examples
+
+### Setting Widget Colors
+
+```typescript
+const box = new Box({ width: 20, height: 10 });
+box.setForeground("#89b4fa");  // Custom blue
+box.setBackground("#1e1e2e");  // Dark background
+
+const text = new Text({ content: "Status", fg: "green" });
+text.setForeground("bright-yellow");  // Change to bright yellow
+```
+
+### Theme-Based Colors
+
+```typescript
+const theme = {
+  bg: "#1e1e2e",
+  fg: "#cdd6f4",
+  accent: "#89b4fa",
+  label: "#a6e3a1",
+};
+
+root.setBackground(theme.bg);
+header.setForeground(theme.accent);
+label.setForeground(theme.label);
+```
+
+### Animating Colors
+
+Colors can be animated using the `animate()` method:
+
+```typescript
+widget.animate({
+  property: "fgColor",
+  target: "#FF0000",
+  duration: 500,
+  easing: "easeInOut",
+});
+```
+
+## Related APIs
+
+- [Layout Properties](/api/styling/layout) - Size and positioning
+- [Borders](/api/styling/borders) - Border styles and colors
+- [Animation Properties](/api/animation/properties) - Animatable color properties

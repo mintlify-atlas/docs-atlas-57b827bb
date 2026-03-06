@@ -1,0 +1,144 @@
+---
+title: "Introduction"
+description: "Build beautiful terminal UIs with native Rust performance and TypeScript ergonomics"
+---
+
+# Welcome to Kraken TUI
+
+Kraken TUI is a Rust-powered terminal UI library with TypeScript/Bun FFI bindings. Build interactive CLI applications and dashboards with native performance, familiar Flexbox layout, and modern React-like APIs.
+
+<CardGroup cols={2}>
+  <Card
+    title="Quick Start"
+    icon="rocket"
+    href="/quickstart"
+  >
+    Get up and running in under 5 minutes
+  </Card>
+  <Card
+    title="Core Concepts"
+    icon="book"
+    href="/concepts/architecture"
+  >
+    Understand the architecture and design
+  </Card>
+  <Card
+    title="API Reference"
+    icon="code"
+    href="/api/kraken"
+  >
+    Explore the complete API documentation
+  </Card>
+  <Card
+    title="Examples"
+    icon="lightbulb"
+    href="/examples/hello-world"
+  >
+    Learn from real-world examples
+  </Card>
+</CardGroup>
+
+## Why Kraken TUI?
+
+<CardGroup cols={3}>
+  <Card
+    title="Native Performance"
+    icon="gauge-high"
+  >
+    Rust core delivers sub-60fps rendering with under 20MB memory for 100+ widgets
+  </Card>
+  <Card
+    title="Modern APIs"
+    icon="wand-magic-sparkles"
+  >
+    Choose imperative or JSX syntax with signal-driven reactivity
+  </Card>
+  <Card
+    title="Flexbox Layout"
+    icon="table-layout"
+  >
+    Familiar CSS Flexbox semantics powered by Taffy
+  </Card>
+</CardGroup>
+
+## Key Features
+
+- **Native Rust Performance** — Sub-16ms render passes with incremental dirty-flag diffing
+- **TypeScript Ergonomics** — Full type safety via Bun FFI bindings
+- **Composable Widgets** — Box, Text, Input, TextArea, Select, and ScrollBox primitives
+- **Rich Text Support** — Built-in Markdown and syntax highlighting
+- **Theming System** — Runtime theme switching with light/dark defaults
+- **Animation Engine** — Property transitions with multiple easing functions
+- **JSX Reconciler** — Declarative UIs with signal-driven reactivity (optional)
+- **Event System** — Keyboard and mouse input with focus management
+- **Accessibility** — ARIA-like roles and labels for screen reader compatibility
+
+## Architecture Overview
+
+Kraken TUI follows a modular monolith pattern with a clean FFI boundary:
+
+```
+TypeScript/Bun (thin command client)
+  ↓ FFI via bun:ffi
+Rust cdylib (native performance engine)
+  ├─ Tree, Layout, Style, Render
+  ├─ Event, Scroll, Text, Terminal
+  ├─ Theme, Animation
+  └─ Accessibility
+```
+
+**Core Invariant:** Rust owns all mutable state. TypeScript holds opaque handles and dispatches commands.
+
+<Note>
+Kraken TUI is pre-GA and not production-ready yet. v2 is complete with core hardening, JSX reconciler, and accessibility foundation. See the [GitHub repository](https://github.com/openkraken-ai/kraken-tui) for current status.
+</Note>
+
+## Get Started
+
+<Steps>
+  <Step title="Install">
+    Install the package and build the native core
+    ```bash
+    bun add kraken-tui
+    cargo build --manifest-path native/Cargo.toml --release
+    ```
+  </Step>
+  <Step title="Create your first UI">
+    ```typescript
+    import { Kraken, Box, Text } from "kraken-tui";
+
+    const app = Kraken.init();
+    const root = new Box({ width: "100%", height: "100%" });
+    const text = new Text({ content: "Hello, Kraken!" });
+    root.append(text);
+    app.setRoot(root);
+    app.render();
+    ```
+  </Step>
+  <Step title="Explore">
+    Check out the [examples](/examples/hello-world) and [guides](/guides/imperative-api)
+  </Step>
+</Steps>
+
+## Community & Support
+
+- **GitHub:** [openkraken-ai/kraken-tui](https://github.com/openkraken-ai/kraken-tui)
+- **Issues:** Report bugs and request features
+- **License:** Apache 2.0
+
+<CardGroup cols={2}>
+  <Card
+    title="View on GitHub"
+    icon="github"
+    href="https://github.com/openkraken-ai/kraken-tui"
+  >
+    Star the repo and contribute
+  </Card>
+  <Card
+    title="Read the PRD"
+    icon="file-lines"
+    href="https://github.com/openkraken-ai/kraken-tui/blob/main/docs/PRD.md"
+  >
+    Understand the vision and roadmap
+  </Card>
+</CardGroup>

@@ -1,0 +1,601 @@
+---
+title: "Events"
+description: "Event system architecture and handling patterns"
+---
+
+## Overview
+
+Kraken TUI uses a **buffer-poll event delivery model**. The Native Core captures terminal input, classifies it into structured events, and buffers them. The Host Layer drains the buffer via repeated FFI calls.
+
+<Info>
+This model eliminates callback-based FFI complexity and enforces unidirectional control flow: TypeScript calls Rust, never the reverse.
+</Info>
+
+## Event Types
+
+Kraken TUI supports seven event types:
+
+```typescript
+type KrakenEventType =
+  | "key"           // Keyboard input
+  | "mouse"         // Mouse clicks, movement, scroll
+  | "resize"        // Terminal window resize
+  | "focus"         // Focus change between widgets
+  | "change"        // Value change (Input, Select, TextArea)
+  | "submit"        // Enter key on focusable widget
+  | "accessibility"; // Accessibility-related events
+```
+
+### Event Structure
+
+```typescript
+interface KrakenEvent {
+  type: KrakenEventType;
+  target: number;  // Widget handle (0 for global events)
+  
+  // Key events
+  keyCode?: number;
+  modifiers?: number;
+  codepoint?: number;
+  
+  // Mouse events
+  x?: number;
+  y?: number;
+  button?: number;
+  
+  // Resize events
+  width?: number;
+  height?: number;
+  
+  // Focus events
+  fromHandle?: number;
+  toHandle?: number;
+  
+  // Change events
+  selectedIndex?: number;
+  
+  // Accessibility events
+  roleCode?: number;
+}
+```
+
+## Event Loop Pattern
+
+The recommended event loop pattern:
+
+```typescript
+import { Kraken, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+let running = true;
+
+while (running) {
+  // 1. Read terminal input (16ms timeout ≈ 60fps)
+  app.readInput(16);
+
+  // 2. Drain and process all buffered events
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+    // Handle other events...
+  }
+
+  // 3. Render the frame
+  app.render();
+}
+
+app.shutdown();
+```
+
+<Note>
+**Why this pattern?** At 60fps (~16ms interval), input latency stays well within the PRD's 50ms constraint while minimizing CPU usage.
+</Note>
+
+## Keyboard Events
+
+### Key Codes
+
+Special keys use predefined constants:
+
+```typescript
+import { KeyCode } from "kraken-tui";
+
+KeyCode.Escape      // 0x010E
+KeyCode.Enter       // 0x0101
+KeyCode.Tab         // 0x010A
+KeyCode.Backspace   // 0x0100
+KeyCode.Delete      // 0x010C
+KeyCode.Left        // 0x0102
+KeyCode.Right       // 0x0103
+KeyCode.Up          // 0x0104
+KeyCode.Down        // 0x0105
+KeyCode.Home        // 0x0106
+KeyCode.End         // 0x0107
+KeyCode.PageUp      // 0x0108
+KeyCode.PageDown    // 0x0109
+```
+
+Printable characters use Unicode codepoints:
+
+```typescript
+if (event.type === "key") {
+  if (event.codepoint && event.codepoint < 128) {
+    const char = String.fromCharCode(event.codepoint);
+    console.log("Character:", char);
+  }
+}
+```
+
+### Modifiers
+
+Modifier keys are bitflags:
+
+```typescript
+const SHIFT = 0x01;
+const CTRL  = 0x02;
+const ALT   = 0x04;
+const SUPER = 0x08;
+
+if (event.modifiers & CTRL) {
+  // Ctrl is pressed
+}
+```
+
+### Example: Keyboard Shortcuts
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "key") {
+    // Ctrl+C
+    if (event.codepoint === 99 && event.modifiers & 0x02) {
+      console.log("Copy");
+    }
+    
+    // Ctrl+V
+    if (event.codepoint === 118 && event.modifiers & 0x02) {
+      console.log("Paste");
+    }
+    
+    // Alt+Enter
+    if (event.keyCode === KeyCode.Enter && event.modifiers & 0x04) {
+      console.log("Submit alternate");
+    }
+  }
+}
+```
+
+## Mouse Events
+
+### Click Events
+
+Mouse clicks include hit-tested widget handles:
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "mouse" && event.button === 0) {
+    console.log(`Clicked widget ${event.target} at (${event.x}, ${event.y})`);
+  }
+}
+```
+
+**Button Codes:**
+- `0` — Left click
+- `1` — Middle click
+- `2` — Right click
+- `4` — Scroll up
+- `5` — Scroll down
+
+### Hit-Testing
+
+When a mouse event occurs:
+
+1. Event Module queries Layout Module for computed rectangles
+2. **Back-to-front traversal** finds deepest widget containing `(x, y)`
+3. Event `target` field set to that widget's handle
+4. Event buffered for drain
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Terminal
+    participant Event
+    participant Layout
+    participant Buffer
+
+    User->>Terminal: Click at (42, 8)
+    Terminal->>Event: Raw mouse event
+    Event->>Layout: hit_test(42, 8)
+    Layout->>Layout: Traverse rectangles
+    Layout-->>Event: Handle(7)
+    Event->>Buffer: Click{target: 7, x: 42, y: 8}
+```
+
+<Note>
+**Back-to-front** ensures the visually topmost widget receives the event when widgets overlap.
+</Note>
+
+### Scroll Events
+
+Scroll wheel events update ScrollBox widgets automatically:
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "mouse" && (event.button === 4 || event.button === 5)) {
+    // Scroll up (4) or down (5)
+    // ScrollBox widgets handle this internally
+  }
+}
+```
+
+## Focus Events
+
+Focus management is handled by the Native Core's focus state machine.
+
+### Focus Traversal
+
+Tab and Shift+Tab trigger automatic focus traversal:
+
+- **Tab** — Focus next focusable widget (depth-first, DOM order)
+- **Shift+Tab** — Focus previous focusable widget
+
+```typescript
+const input1 = new Input({ width: 30 });
+input1.setFocusable(true);
+
+const input2 = new Input({ width: 30 });
+input2.setFocusable(true);
+
+root.append(input1);
+root.append(input2);
+
+// Tab cycles: input1 → input2 → input1
+```
+
+### Manual Focus
+
+```typescript
+widget.focus(); // Manually focus a widget
+
+const focused = app.getFocused(); // Get currently focused handle
+app.focusNext(); // Programmatic Tab
+app.focusPrev(); // Programmatic Shift+Tab
+```
+
+### Focus Change Events
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "focus") {
+    console.log(`Focus: ${event.fromHandle} → ${event.toHandle}`);
+    
+    // Highlight newly focused widget
+    const widget = getWidgetByHandle(event.toHandle);
+    widget?.setBorderStyle("bold");
+  }
+}
+```
+
+## Change Events
+
+Change events fire when interactive widget values change:
+
+### Input Change
+
+```typescript
+const input = new Input({ width: 30 });
+
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === input.handle) {
+    const value = input.getValue();
+    console.log("Input changed:", value);
+  }
+}
+```
+
+### Select Change
+
+```typescript
+const select = new Select({
+  options: ["Option 1", "Option 2", "Option 3"],
+});
+
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === select.handle) {
+    const index = event.selectedIndex;
+    const option = select.getOption(index!);
+    console.log("Selected:", option);
+  }
+}
+```
+
+## Submit Events
+
+Submit events fire when Enter is pressed on focusable widgets:
+
+```typescript
+const input = new Input({ width: 30 });
+input.setFocusable(true);
+
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === input.handle) {
+    const value = input.getValue();
+    console.log("Submitted:", value);
+    // Process form...
+  }
+}
+```
+
+## Resize Events
+
+Resize events fire when the terminal window changes size:
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "resize") {
+    console.log(`Terminal resized to ${event.width}x${event.height}`);
+    // Layout automatically recomputed on next render()
+  }
+}
+```
+
+<Info>
+Resize events are **informational only**. Layout recomputation happens automatically during the next `render()` call.
+</Info>
+
+## Event Flow Example
+
+Complete example: Interactive form with event handling:
+
+```typescript
+import { Kraken, Box, Text, Input, Select, KeyCode } from "kraken-tui";
+
+const app = Kraken.init();
+
+const root = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 2,
+  gap: 1,
+});
+
+const nameInput = new Input({
+  width: 40,
+  height: 3,
+  border: "rounded",
+});
+nameInput.setFocusable(true);
+
+const themeSelect = new Select({
+  options: ["Dark", "Light", "Auto"],
+  width: 40,
+  height: 5,
+  border: "rounded",
+});
+themeSelect.setFocusable(true);
+
+const status = new Text({
+  content: "[Tab] to cycle focus, [Enter] to submit",
+  fg: "bright-black",
+});
+
+root.append(new Text({ content: "Name:", bold: true }));
+root.append(nameInput);
+root.append(new Text({ content: "Theme:", bold: true }));
+root.append(themeSelect);
+root.append(status);
+
+app.setRoot(root);
+nameInput.focus(); // Initial focus
+
+let running = true;
+
+while (running) {
+  app.readInput(16);
+
+  for (const event of app.drainEvents()) {
+    // Quit on Escape
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      running = false;
+      break;
+    }
+
+    // Handle input submission
+    if (event.type === "submit" && event.target === nameInput.handle) {
+      const name = nameInput.getValue();
+      status.setContent(`Hello, ${name}!`);
+    }
+
+    // Handle theme selection
+    if (event.type === "change" && event.target === themeSelect.handle) {
+      const theme = themeSelect.getOption(event.selectedIndex!);
+      status.setContent(`Theme changed to: ${theme}`);
+    }
+
+    // Highlight focused widget
+    if (event.type === "focus") {
+      const widgets = [nameInput, themeSelect];
+      for (const w of widgets) {
+        w.setBorderStyle(w.handle === event.toHandle ? "bold" : "rounded");
+      }
+    }
+  }
+
+  app.render();
+}
+
+app.shutdown();
+```
+
+## Event Buffer Internals
+
+Under the hood:
+
+```typescript
+// TypeScript
+app.readInput(16);
+// → ffi.tui_read_input(16)
+
+for (const event of app.drainEvents()) {
+  // → ffi.tui_next_event(bufPtr) in loop
+}
+```
+
+```rust
+// Rust
+#[no_mangle]
+pub extern "C" fn tui_read_input(timeout_ms: u64) -> i32 {
+    // 1. backend.read_events(timeout_ms)
+    // 2. Classify TerminalInputEvent → TuiEvent
+    // 3. Push to ctx.event_buffer
+}
+
+#[no_mangle]
+pub extern "C" fn tui_next_event(out: *mut TuiEvent) -> i32 {
+    // 1. Pop from ctx.event_buffer
+    // 2. Write to out pointer
+    // 3. Return 1 if event, 0 if empty
+}
+```
+
+## Focus State Machine
+
+The Native Core maintains a focus state machine:
+
+```rust
+pub struct TuiContext {
+    focused: Option<u32>,  // Currently focused widget handle
+    // ...
+}
+```
+
+**Focus Rules:**
+1. Only widgets with `focusable: true` can receive focus
+2. Tab/Shift+Tab traverse in depth-first, DOM order
+3. Mouse clicks auto-focus clicked widget (if focusable)
+4. Destroying focused widget moves focus to next focusable
+
+## Accessibility Events
+
+Accessibility events fire when focus changes to widgets with accessibility roles:
+
+```typescript
+widget.setRole(AccessibilityRole.Button);
+widget.setLabel("Submit Form");
+
+for (const event of app.drainEvents()) {
+  if (event.type === "accessibility") {
+    // Screen reader integration
+    console.log(`Role: ${event.roleCode}`);
+  }
+}
+```
+
+See the [Accessibility guide](/guides/accessibility) for details.
+
+## Performance Considerations
+
+### Event Buffer Size
+
+Query event buffer depth:
+
+```typescript
+const depth = app.getPerfCounter(3); // Event buffer depth
+```
+
+If depth consistently exceeds 100, increase drain frequency or reduce input rate.
+
+### Input Latency
+
+Target: < 50ms from keystroke to render.
+
+**Measurement:**
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "key") {
+    const start = performance.now();
+    // Handle event...
+    app.render();
+    const latency = performance.now() - start;
+    console.log(`Latency: ${latency}ms`);
+  }
+}
+```
+
+### Event Filtering
+
+Filter events early to reduce processing:
+
+```typescript
+for (const event of app.drainEvents()) {
+  // Skip mouse movement (not needed for most apps)
+  if (event.type === "mouse" && event.button === undefined) {
+    continue;
+  }
+  // Process other events...
+}
+```
+
+## Common Event Patterns
+
+### Global Keyboard Shortcuts
+
+```typescript
+const shortcuts: Record<number, () => void> = {
+  [KeyCode.F1]: () => showHelp(),
+  [KeyCode.F5]: () => refresh(),
+};
+
+for (const event of app.drainEvents()) {
+  if (event.type === "key" && event.keyCode) {
+    shortcuts[event.keyCode]?.();
+  }
+}
+```
+
+### Click-to-Focus
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "mouse" && event.button === 0) {
+    const widget = getWidgetByHandle(event.target);
+    widget?.focus();
+  }
+}
+```
+
+### Form Validation on Submit
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === input.handle) {
+    const value = input.getValue();
+    if (!value.trim()) {
+      status.setContent("Name is required");
+      status.setForeground("red");
+    } else {
+      submitForm(value);
+    }
+  }
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Widgets" icon="grid" href="/concepts/widgets">
+    Learn about widget types and composition
+  </Card>
+  <Card title="Layout" icon="table-layout" href="/concepts/layout">
+    Understand Flexbox layout mechanics
+  </Card>
+  <Card title="Styling" icon="palette" href="/concepts/styling">
+    Explore color and styling options
+  </Card>
+  <Card title="Animation" icon="sparkles" href="/guides/animation">
+    Add motion and transitions
+  </Card>
+</CardGroup>

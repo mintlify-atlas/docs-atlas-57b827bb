@@ -1,0 +1,533 @@
+---
+title: Accessibility
+description: Build accessible terminal UIs with roles, labels, and screen reader support
+---
+
+Kraken TUI provides an accessibility foundation (ADR-T23) that enables screen reader compatibility and semantic annotations for terminal applications. This system uses accessibility roles, labels, and descriptions to convey UI structure and purpose to assistive technologies.
+
+## Accessibility Foundation
+
+The accessibility system consists of:
+
+- **Roles** — Semantic widget types (button, input, heading, etc.)
+- **Labels** — Brief descriptive text for screen readers
+- **Descriptions** — Extended explanatory text
+- **Accessibility Events** — Fired when focus changes to announce context
+
+<Note>
+Accessibility annotations are metadata that don't affect visual rendering. They provide context for assistive technologies.
+</Note>
+
+## Accessibility Roles
+
+Roles describe the semantic purpose of a widget:
+
+```typescript
+import { AccessibilityRole } from "kraken-tui";
+
+const button = new Text({ content: "[Submit]" });
+button.setRole(AccessibilityRole.Button);
+
+const input = new Input({ width: 30, height: 3 });
+input.setRole(AccessibilityRole.Input);
+
+const heading = new Text({ content: "Settings", bold: true });
+heading.setRole(AccessibilityRole.Heading);
+```
+
+### Available Roles
+
+- `AccessibilityRole.Button` — Clickable button
+- `AccessibilityRole.Checkbox` — Toggle control
+- `AccessibilityRole.Input` — Single-line text input
+- `AccessibilityRole.TextArea` — Multi-line text editor
+- `AccessibilityRole.List` — List container
+- `AccessibilityRole.ListItem` — Item within a list
+- `AccessibilityRole.Heading` — Section heading
+- `AccessibilityRole.Region` — Landmark region
+- `AccessibilityRole.Status` — Live status display
+
+<Tip>
+Use semantic roles even when the visual widget type differs. For example, a `Text` widget styled as a button should have `AccessibilityRole.Button`.
+</Tip>
+
+## Labels and Descriptions
+
+### Labels
+
+Provide concise, descriptive text:
+
+```typescript
+const nameInput = new Input({ width: 30, height: 3 });
+nameInput.setRole(AccessibilityRole.Input);
+nameInput.setLabel("Full name");
+
+const submitButton = new Text({ content: "[Submit]" });
+submitButton.setRole(AccessibilityRole.Button);
+submitButton.setLabel("Submit form");
+```
+
+### Descriptions
+
+Provide extended context:
+
+```typescript
+const passwordInput = new Input({ width: 30, height: 3 });
+passwordInput.setRole(AccessibilityRole.Input);
+passwordInput.setLabel("Password");
+passwordInput.setDescription("Enter your password (minimum 8 characters)");
+
+const termsCheckbox = new Text({ content: "[ ] Accept terms" });
+termsCheckbox.setRole(AccessibilityRole.Checkbox);
+termsCheckbox.setLabel("Accept terms and conditions");
+termsCheckbox.setDescription("You must accept the terms to continue");
+```
+
+## Accessibility Events
+
+When focus changes to a widget with accessibility metadata, an `accessibility` event is fired:
+
+```typescript
+const events = app.drainEvents();
+for (const event of events) {
+  if (event.type === "accessibility") {
+    console.log("Focus changed to:", event.target);
+    console.log("Role code:", event.roleCode);
+    // Screen readers can query label/description via event.target handle
+  }
+}
+```
+
+### Event Properties
+
+- `event.type` — `"accessibility"`
+- `event.target` — Widget handle that gained focus
+- `event.roleCode` — Numeric role constant (or `0xFFFFFFFF` for label-only)
+
+## Accessibility in JSX
+
+Use JSX props for declarative accessibility annotations:
+
+```tsx
+import { AccessibilityRole } from "kraken-tui";
+
+function AccessibleForm() {
+  return (
+    <Box flexDirection="column" gap={1}>
+      <Text
+        content="User Registration"
+        bold={true}
+        role="heading"
+        aria-label="User registration form"
+      />
+
+      <Input
+        width={30}
+        height={3}
+        role="input"
+        aria-label="Email address"
+        aria-description="Enter your email to create an account"
+      />
+
+      <Text
+        content="[Sign Up]"
+        border="rounded"
+        focusable={true}
+        role="button"
+        aria-label="Sign up"
+        aria-description="Press Enter to create your account"
+      />
+    </Box>
+  );
+}
+```
+
+### JSX Accessibility Props
+
+- `role` — String role name (`"button"`, `"input"`, `"heading"`, etc.)
+- `aria-label` — Accessible label
+- `aria-description` — Extended description
+- `onAccessibility` — Event handler for accessibility events
+
+<Note>
+JSX role strings are automatically mapped to `AccessibilityRole` enum constants. Use lowercase strings: `"button"`, `"checkbox"`, `"input"`, `"textarea"`, `"list"`, `"listitem"`, `"heading"`, `"region"`, `"status"`.
+</Note>
+
+## Complete Accessibility Example
+
+Here's a fully annotated form from `examples/accessibility-demo.tsx`:
+
+```tsx
+import {
+  Kraken,
+  signal,
+  render,
+  createLoop,
+  KeyCode,
+  AccessibilityRole,
+} from "kraken-tui";
+import { jsx, jsxs } from "kraken-tui/jsx-runtime";
+import type { KrakenEvent } from "kraken-tui";
+
+const statusText = signal("[Tab] Focus  [Esc] Quit");
+const a11yLog = signal("(no accessibility events yet)");
+
+const ROLE_NAMES: Record<number, string> = {
+  [AccessibilityRole.Button]: "Button",
+  [AccessibilityRole.Checkbox]: "Checkbox",
+  [AccessibilityRole.Input]: "Input",
+  [AccessibilityRole.Heading]: "Heading",
+  [AccessibilityRole.Status]: "Status",
+};
+
+function App() {
+  return (
+    <Box
+      flexDirection="column"
+      width="100%"
+      height="100%"
+      bg="#1e1e2e"
+      fg="#cdd6f4"
+    >
+      {/* Header */}
+      <Text
+        key="header"
+        content=" Accessibility Demo "
+        bold={true}
+        fg="#89b4fa"
+        role="heading"
+        aria-label="Accessibility Demo"
+        height={1}
+      />
+
+      {/* Description */}
+      <Text
+        key="desc"
+        content="Each control has role + aria-label. Tab to focus them."
+        fg="#585b70"
+        height={1}
+      />
+
+      {/* Button */}
+      <Text
+        key="btn-submit"
+        content="  [Submit]  "
+        border="rounded"
+        width={20}
+        height={3}
+        fg="#a6e3a1"
+        focusable={true}
+        role="button"
+        aria-label="Submit form"
+        aria-description="Press Enter to submit the form data"
+      />
+
+      {/* Input */}
+      <Input
+        key="name-input"
+        width={30}
+        height={3}
+        border="single"
+        fg="#cdd6f4"
+        role="input"
+        aria-label="Full name"
+        aria-description="Enter your full name"
+      />
+
+      {/* Checkbox */}
+      <Text
+        key="checkbox"
+        content="[ ] Accept terms and conditions"
+        width={35}
+        height={1}
+        focusable={true}
+        role="checkbox"
+        aria-label="Accept terms"
+      />
+
+      {/* Separator */}
+      <Text
+        key="sep"
+        content="--- Accessibility Event Log ---"
+        fg="#585b70"
+        bold={true}
+        height={1}
+      />
+
+      {/* Live region */}
+      <Text
+        key="a11y-log"
+        content={a11yLog}
+        fg="#f9e2af"
+        role="status"
+        aria-label="Accessibility event log"
+        height={2}
+      />
+
+      {/* Footer */}
+      <Text
+        key="footer"
+        content={statusText}
+        fg="#585b70"
+        height={1}
+      />
+    </Box>
+  );
+}
+
+const app = Kraken.init();
+const instance = render(App(), app);
+
+const loop = createLoop({
+  app,
+  onEvent(event: KrakenEvent) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+    }
+
+    // Log accessibility events
+    if (event.type === "accessibility") {
+      const roleCode = event.roleCode ?? 0;
+      const roleName =
+        roleCode === 0xffffffff
+          ? "(label-only)"
+          : ROLE_NAMES[roleCode] ?? `unknown(${roleCode})`;
+      a11yLog.value = `Focus -> handle=${event.target}, role=${roleName}`;
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+## Focus Management for Accessibility
+
+Proper focus management is critical for accessibility:
+
+```typescript
+// Make widget focusable
+widget.setFocusable(true);
+
+// Set initial focus
+firstInput.focus();
+
+// Listen for focus events
+for (const event of app.drainEvents()) {
+  if (event.type === "focus") {
+    if (event.gained) {
+      console.log("Widget gained focus:", event.target);
+    } else {
+      console.log("Widget lost focus:", event.target);
+    }
+  }
+}
+```
+
+<Tip>
+Always set focus to the first interactive element when your application starts. This ensures keyboard-only users have a clear starting point.
+</Tip>
+
+## Screen Reader Patterns
+
+### Form Controls
+
+```tsx
+<Box flexDirection="column" gap={1}>
+  <Text
+    content="Login"
+    role="heading"
+    aria-label="Login form"
+  />
+
+  <Input
+    role="input"
+    aria-label="Username"
+    aria-description="Enter your username or email"
+  />
+
+  <Input
+    role="input"
+    aria-label="Password"
+    aria-description="Enter your password"
+    mask="*"
+  />
+
+  <Text
+    content="[Login]"
+    role="button"
+    aria-label="Log in"
+    focusable={true}
+  />
+</Box>
+```
+
+### Lists
+
+```tsx
+<Box
+  flexDirection="column"
+  role="list"
+  aria-label="Task list"
+>
+  <Text
+    content="• Buy groceries"
+    role="listitem"
+    aria-label="Task: Buy groceries"
+    focusable={true}
+  />
+  <Text
+    content="• Walk the dog"
+    role="listitem"
+    aria-label="Task: Walk the dog"
+    focusable={true}
+  />
+  <Text
+    content="• Write documentation"
+    role="listitem"
+    aria-label="Task: Write documentation"
+    focusable={true}
+  />
+</Box>
+```
+
+### Status Regions
+
+```tsx
+const statusMessage = signal("Ready");
+
+<Text
+  content={statusMessage}
+  role="status"
+  aria-label="Application status"
+/>;
+
+// Update status (screen readers announce changes)
+statusMessage.value = "Loading...";
+statusMessage.value = "Complete!";
+```
+
+## Best Practices
+
+<Steps>
+  <Step title="Always provide roles for interactive elements">
+    Every focusable widget should have a semantic role.
+    
+    ```typescript
+    button.setFocusable(true);
+    button.setRole(AccessibilityRole.Button);
+    button.setLabel("Submit");
+    ```
+  </Step>
+  
+  <Step title="Use concise, descriptive labels">
+    Labels should be 1-3 words that clearly identify the control.
+    
+    ```typescript
+    // Good
+    input.setLabel("Email address");
+    
+    // Avoid
+    input.setLabel("Please enter your email address here");
+    ```
+  </Step>
+  
+  <Step title="Add descriptions for complex controls">
+    Provide additional context when the label alone isn't sufficient.
+    
+    ```typescript
+    passwordInput.setLabel("New password");
+    passwordInput.setDescription("Must be at least 8 characters with one number");
+    ```
+  </Step>
+  
+  <Step title="Set initial focus intentionally">
+    Don't leave users guessing where to start.
+    
+    ```typescript
+    firstInput.setFocusable(true);
+    firstInput.focus();
+    ```
+  </Step>
+  
+  <Step title="Test with keyboard-only navigation">
+    Verify that Tab, Shift+Tab, and arrow keys work as expected.
+  </Step>
+  
+  <Step title="Use status roles for live updates">
+    Announce dynamic content changes to screen readers.
+    
+    ```tsx
+    <Text
+      content={liveStatus}
+      role="status"
+      aria-label="Live updates"
+    />
+    ```
+  </Step>
+</Steps>
+
+## Handling Accessibility Events
+
+Process accessibility events to update UI or log context:
+
+```typescript
+const loop = createLoop({
+  app,
+  onEvent(event) {
+    if (event.type === "accessibility") {
+      // Announce to screen reader (via external API)
+      announceToScreenReader(event.target, event.roleCode);
+      
+      // Update status display
+      statusLabel.setContent(`Focused: ${getRoleName(event.roleCode)}`);
+    }
+  },
+});
+```
+
+## Combining with Theming
+
+Accessibility and theming work together:
+
+```tsx
+import { Theme, AccessibilityRole } from "kraken-tui";
+
+const theme = Theme.create();
+theme.setForeground("#cdd6f4");
+theme.setBackground("#1e1e2e");
+
+function AccessibleThemedApp() {
+  return (
+    <Box width="100%" height="100%">
+      <Text
+        content="Welcome"
+        role="heading"
+        aria-label="Welcome message"
+        fg="#89b4fa"  // Override theme for emphasis
+      />
+    </Box>
+  );
+}
+
+const app = Kraken.init();
+const instance = render(<AccessibleThemedApp />, app);
+theme.applyTo(instance.widget!);
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="JSX & Reconciler" href="/guides/jsx-reconciler" icon="react">
+    Use accessibility props in JSX
+  </Card>
+  <Card title="Events" href="/api/events" icon="bolt">
+    Handle focus and accessibility events
+  </Card>
+  <Card title="Imperative API" href="/guides/imperative-api" icon="code">
+    Set roles and labels imperatively
+  </Card>
+  <Card title="Widgets" href="/api/widgets" icon="cube">
+    Learn about focus management
+  </Card>
+</CardGroup>

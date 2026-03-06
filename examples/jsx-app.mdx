@@ -1,0 +1,420 @@
+---
+title: JSX Application
+description: Build reactive TUI apps with JSX and signals
+---
+
+## Overview
+
+Kraken TUI supports declarative JSX syntax with signal-driven reactivity. This approach provides:
+
+- Declarative component trees
+- Automatic UI updates with signals
+- Simplified event handling
+- Cleaner code structure
+
+This example shows a complete JSX application with theme switching, forms, and live updates.
+
+## Complete Example
+
+```tsx
+import {
+  Kraken,
+  signal,
+  render,
+  createLoop,
+  KeyCode,
+} from "kraken-tui";
+import { jsx, jsxs } from "kraken-tui/jsx-runtime";
+import type { KrakenEvent, Widget } from "kraken-tui";
+import { ffi } from "kraken-tui/ffi";
+
+// ── Reactive State with Signals ──────────────────────────────────
+
+const statusText = signal("[Tab] Focus  [Esc] Quit  [Enter] Submit");
+const headerColor = signal("#89b4fa");
+const rootBg = signal("#1e1e2e");
+const fgColor = signal("#cdd6f4");
+const labelColor = signal("#a6e3a1");
+const mutedColor = signal("#585b70");
+
+// ── Theme Definitions ────────────────────────────────────────────
+
+interface ThemeDef {
+  bg: string;
+  fg: string;
+  accent: string;
+  label: string;
+  muted: string;
+}
+
+const themes: Record<string, ThemeDef> = {
+  "Dark Mode": {
+    bg: "#1e1e2e",
+    fg: "#cdd6f4",
+    accent: "#89b4fa",
+    label: "#a6e3a1",
+    muted: "#585b70",
+  },
+  "Light Mode": {
+    bg: "#eff1f5",
+    fg: "#4c4f69",
+    accent: "#1e66f5",
+    label: "#40a02b",
+    muted: "#9ca0b0",
+  },
+  "Solarized": {
+    bg: "#002b36",
+    fg: "#839496",
+    accent: "#268bd2",
+    label: "#859900",
+    muted: "#586e75",
+  },
+};
+
+function applyTheme(name: string) {
+  const t = themes[name];
+  if (!t) return;
+  rootBg.value = t.bg;
+  fgColor.value = t.fg;
+  headerColor.value = t.accent;
+  labelColor.value = t.label;
+  mutedColor.value = t.muted;
+}
+
+// ── Widget References ────────────────────────────────────────────
+
+let inputWidget: Widget | null = null;
+let selectWidget: Widget | null = null;
+
+// ── JSX Component Tree ───────────────────────────────────────────
+
+const tree = jsxs("Box", {
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  padding: 1,
+  gap: 1,
+  bg: rootBg,
+  children: [
+    // Header
+    jsx("Text", {
+      key: "header",
+      content: "# Kraken TUI JSX Demo\n\n**Reactive UI** with signals and declarative syntax.",
+      format: "markdown",
+      fg: headerColor,
+      width: "100%",
+      height: 4,
+    }),
+
+    // Form Row
+    jsxs("Box", {
+      key: "form-row",
+      width: "100%",
+      flexDirection: "row",
+      gap: 2,
+      children: [
+        jsx("Text", {
+          key: "input-label",
+          content: "Name:",
+          bold: true,
+          fg: labelColor,
+          width: 6,
+          height: 3,
+        }),
+        jsx("Input", {
+          key: "input",
+          width: 30,
+          height: 3,
+          border: "rounded",
+          fg: fgColor,
+          bg: rootBg,
+          maxLength: 40,
+          focusable: true,
+          ref: (w: Widget) => {
+            inputWidget = w;
+          },
+        }),
+        jsx("Text", {
+          key: "select-label",
+          content: "Theme:",
+          bold: true,
+          fg: labelColor,
+          width: 7,
+          height: 3,
+        }),
+        jsx("Select", {
+          key: "select",
+          options: ["Dark Mode", "Light Mode", "Solarized"],
+          width: 25,
+          height: 5,
+          border: "rounded",
+          fg: fgColor,
+          bg: rootBg,
+          focusable: true,
+          ref: (w: Widget) => {
+            selectWidget = w;
+          },
+        }),
+      ],
+    }),
+
+    // Status Bar
+    jsx("Text", {
+      key: "status",
+      content: statusText,
+      fg: mutedColor,
+      width: "100%",
+      height: 1,
+    }),
+  ],
+});
+
+// ── Application Setup ────────────────────────────────────────────
+
+const app = Kraken.init();
+const root = render(tree, app);
+
+// Set initial focus
+if (inputWidget) inputWidget.focus();
+
+// ── Helper Functions ─────────────────────────────────────────────
+
+function getInputValue(handle: number): string {
+  const len = ffi.tui_get_content_len(handle);
+  if (len <= 0) return "";
+  const buf = Buffer.alloc(len + 1);
+  const written = ffi.tui_get_content(handle, buf, len + 1);
+  return buf.toString("utf-8", 0, written);
+}
+
+function getSelectOption(handle: number, index: number): string {
+  const buf = Buffer.alloc(256);
+  const written = ffi.tui_select_get_option(handle, index, buf, 256);
+  if (written <= 0) return "";
+  return buf.toString("utf-8", 0, written);
+}
+
+// ── Event Loop ───────────────────────────────────────────────────
+
+const loop = createLoop({
+  app,
+  onEvent(event: KrakenEvent) {
+    // Exit on Escape
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+      return;
+    }
+
+    // Handle submit events
+    if (event.type === "submit") {
+      if (inputWidget && event.target === inputWidget.handle) {
+        const value = getInputValue(inputWidget.handle);
+        statusText.value = `Submitted input: "${value}"`;
+      } else if (selectWidget && event.target === selectWidget.handle) {
+        const idx = ffi.tui_select_get_selected(selectWidget.handle);
+        const theme = getSelectOption(selectWidget.handle, idx);
+        applyTheme(theme);
+        statusText.value = `Applied theme: ${theme}`;
+      }
+    }
+
+    // Live preview on Select change
+    if (event.type === "change") {
+      if (selectWidget && event.target === selectWidget.handle && event.selectedIndex != null) {
+        const theme = getSelectOption(selectWidget.handle, event.selectedIndex);
+        applyTheme(theme);
+        statusText.value = `Theme: ${theme}`;
+      }
+    }
+  },
+});
+
+await loop.start();
+app.shutdown();
+```
+
+## Key Concepts
+
+<Steps>
+
+### Signals for Reactive State
+
+```typescript
+const statusText = signal("[Tab] Focus  [Esc] Quit");
+const headerColor = signal("#89b4fa");
+const rootBg = signal("#1e1e2e");
+```
+
+Signals are reactive values. When you update a signal's `value`, all widgets bound to it automatically re-render:
+
+```typescript
+statusText.value = "New status message";  // UI updates automatically
+headerColor.value = "#ff0000";           // Color changes instantly
+```
+
+### Declarative JSX Syntax
+
+```tsx
+const tree = jsxs("Box", {
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  bg: rootBg,  // Signal binding
+  children: [
+    jsx("Text", {
+      content: "Hello",
+      fg: headerColor,  // Another signal
+    }),
+  ],
+});
+```
+
+JSX creates widget trees declaratively. Pass signals directly as props for reactive bindings.
+
+<Note>
+Use `jsx()` for single-child elements and `jsxs()` for multiple children.
+</Note>
+
+### Widget References
+
+```typescript
+let inputWidget: Widget | null = null;
+
+jsx("Input", {
+  key: "input",
+  width: 30,
+  focusable: true,
+  ref: (w: Widget) => {
+    inputWidget = w;  // Capture widget reference
+  },
+});
+
+// Later, use the reference
+if (inputWidget) inputWidget.focus();
+```
+
+Use the `ref` callback to capture widget instances for imperative operations.
+
+### Render and Mount
+
+```typescript
+const app = Kraken.init();
+const root = render(tree, app);
+```
+
+`render()` mounts the JSX tree to the application. It returns the root widget instance.
+
+### Event Loop with createLoop
+
+```typescript
+const loop = createLoop({
+  app,
+  onEvent(event: KrakenEvent) {
+    if (event.type === "key" && event.keyCode === KeyCode.Escape) {
+      loop.stop();
+    }
+    
+    if (event.type === "submit") {
+      // Handle submissions
+    }
+  },
+});
+
+await loop.start();
+```
+
+`createLoop()` simplifies the event loop pattern. It handles input reading, event processing, and rendering automatically.
+
+### Theme Switching
+
+```typescript
+function applyTheme(name: string) {
+  const t = themes[name];
+  if (!t) return;
+  
+  // Update all theme signals
+  rootBg.value = t.bg;
+  fgColor.value = t.fg;
+  headerColor.value = t.accent;
+  labelColor.value = t.label;
+  // UI updates automatically!
+}
+```
+
+With signals, theme switching becomes a simple state update. All bound widgets re-render instantly.
+
+</Steps>
+
+## JSX vs Imperative
+
+<Tabs>
+  <Tab title="JSX (Declarative)">
+  ```tsx
+  const statusText = signal("Hello");
+  
+  const tree = jsx("Text", {
+    content: statusText,
+    fg: "cyan",
+  });
+  
+  // Update from anywhere
+  statusText.value = "World";  // Auto-updates UI
+  ```
+  </Tab>
+  
+  <Tab title="Imperative">
+  ```typescript
+  const text = new Text({
+    content: "Hello",
+    fg: "cyan",
+  });
+  
+  // Manual update required
+  text.setContent("World");
+  ```
+  </Tab>
+</Tabs>
+
+JSX is recommended for complex, state-driven UIs. The imperative API works better for simple, static interfaces.
+
+## TSX Configuration
+
+To use JSX syntax, configure your `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "kraken-tui"
+  }
+}
+```
+
+## How to Run
+
+```bash
+# Build native core
+cargo build --manifest-path native/Cargo.toml --release
+
+# Run the JSX example
+bun run examples/migration-jsx.tsx
+```
+
+## Complete Source
+
+See the full examples in the repository:
+- `examples/migration-jsx.tsx` - JSX version of the demo app
+- `examples/showcase.ts` - Advanced JSX dashboard with animations
+
+## Next Steps
+
+- Learn about [signals and reactivity](/core-concepts/signals)
+- Explore [animations](/core-concepts/animations) in JSX apps
+- See [theming](/core-concepts/theming) for dynamic themes
+
+## Related
+
+- [API Reference: JSX](/api-reference/jsx)
+- [API Reference: Signals](/api-reference/signals)
+- [Core Concepts: Declarative UI](/core-concepts/declarative-ui)
+- [Migration Guide: Imperative to JSX](/guides/imperative-to-jsx)

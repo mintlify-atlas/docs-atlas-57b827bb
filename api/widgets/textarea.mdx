@@ -1,0 +1,383 @@
+---
+title: "TextArea"
+description: "Multi-line text editing widget with cursor navigation and word wrap"
+---
+
+# TextArea
+
+The `TextArea` widget provides multi-line text editing with 2D cursor navigation (row and column), word wrap support, and line counting. It's ideal for code editors, note-taking, and multi-line input scenarios.
+
+## Constructor
+
+```typescript
+import { TextArea } from "kraken-tui";
+
+const textarea = new TextArea(options);
+```
+
+### Options
+
+<ParamField path="width" type="string | number" optional>
+  Width of the text area. Fixed number or percentage string.
+</ParamField>
+
+<ParamField path="height" type="string | number" optional>
+  Height of the text area. Determines visible line count.
+</ParamField>
+
+<ParamField path="wrap" type="boolean" optional>
+  Enable word wrapping. When `true`, long lines wrap to fit within the width. Defaults to `false`.
+</ParamField>
+
+<ParamField path="fg" type="string | number" optional>
+  Foreground (text) color.
+</ParamField>
+
+<ParamField path="bg" type="string | number" optional>
+  Background color.
+</ParamField>
+
+<ParamField path="border" type="string" optional>
+  Border style: `"none"`, `"single"`, `"double"`, `"rounded"`, or `"bold"`.
+</ParamField>
+
+## Methods
+
+### Instance Methods
+
+<ResponseField name="setValue" type="(text: string) => void">
+  Set the entire text content. Replaces existing content.
+
+  ```typescript
+  textarea.setValue("Line 1\nLine 2\nLine 3");
+  ```
+</ResponseField>
+
+<ResponseField name="getValue" type="() => string">
+  Get the current text content. Includes newline characters.
+
+  ```typescript
+  const content = textarea.getValue();
+  console.log("Current content:", content);
+  ```
+</ResponseField>
+
+<ResponseField name="setCursor" type="(row: number, col: number) => void">
+  Set the cursor position. Both row and column are 0-based.
+
+  ```typescript
+  textarea.setCursor(0, 0); // Move to first line, first column
+  textarea.setCursor(2, 10); // Move to third line, 11th column
+  ```
+</ResponseField>
+
+<ResponseField name="getCursor" type="() => { row: number; col: number }">
+  Get the current cursor position.
+
+  ```typescript
+  const { row, col } = textarea.getCursor();
+  console.log(`Cursor at line ${row + 1}, column ${col + 1}`);
+  ```
+</ResponseField>
+
+<ResponseField name="getLineCount" type="() => number">
+  Get the total number of lines in the text area.
+
+  ```typescript
+  const lines = textarea.getLineCount();
+  console.log(`Document has ${lines} lines`);
+  ```
+</ResponseField>
+
+<ResponseField name="setWrap" type="(enabled: boolean) => void">
+  Toggle word wrap mode.
+
+  ```typescript
+  textarea.setWrap(true);  // Enable wrapping
+  textarea.setWrap(false); // Disable wrapping
+  ```
+</ResponseField>
+
+### Inherited Methods
+
+TextArea inherits all methods from the [Widget](/api/widget) base class, including:
+
+- `setFocusable(focusable)` — Make the text area focusable
+- `focus()` — Programmatically focus the text area
+- `setVisible(visible)` — Show or hide the text area
+- `destroy()` — Destroy this widget
+
+See the [Widget API documentation](/api/widget) for the complete list.
+
+## Events
+
+TextArea widgets emit standard input events:
+
+### `change`
+
+Fired when the content changes (on each keystroke or edit).
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === textarea.handle) {
+    const content = textarea.getValue();
+    const lines = textarea.getLineCount();
+    console.log(`Content updated: ${lines} lines`);
+  }
+}
+```
+
+### `submit`
+
+Fired when the user presses a submit key (configurable per application).
+
+```typescript
+for (const event of app.drainEvents()) {
+  if (event.type === "submit" && event.target === textarea.handle) {
+    const content = textarea.getValue();
+    console.log("Submitted content:", content);
+  }
+}
+```
+
+## Usage Examples
+
+### Basic Text Area
+
+```typescript
+const textarea = new TextArea({
+  width: 60,
+  height: 10,
+  border: "single",
+  fg: "white",
+  wrap: false
+});
+textarea.setFocusable(true);
+textarea.focus();
+```
+
+### Pre-filled Content
+
+```typescript
+const editor = new TextArea({
+  width: "100%",
+  height: 20,
+  border: "rounded",
+  wrap: true
+});
+
+const initialContent = [
+  "# My Document",
+  "",
+  "This is a multi-line text editor.",
+  "You can type, navigate, and edit text."
+].join("\n");
+
+editor.setValue(initialContent);
+editor.setFocusable(true);
+```
+
+### Code Editor
+
+```typescript
+const codeEditor = new TextArea({
+  width: 80,
+  height: 30,
+  border: "single",
+  fg: "#d8dee9",
+  bg: "#2e3440",
+  wrap: false
+});
+codeEditor.setFocusable(true);
+
+const sampleCode = `function greet(name: string) {
+  console.log(\`Hello, \${name}!\`);
+}
+
+greet("World");`;
+
+codeEditor.setValue(sampleCode);
+```
+
+### With Line Count Display
+
+```typescript
+const textarea = new TextArea({
+  width: "100%",
+  height: 15,
+  border: "single"
+});
+textarea.setFocusable(true);
+
+const lineCount = new Text({ content: "Lines: 1", fg: "bright-black" });
+
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === textarea.handle) {
+    const lines = textarea.getLineCount();
+    lineCount.setContent(`Lines: ${lines}`);
+  }
+}
+```
+
+## JSX Usage
+
+```tsx
+import { render } from "kraken-tui";
+import { jsx } from "kraken-tui/jsx-runtime";
+
+const tree = jsx("TextArea", {
+  width: 60,
+  height: 15,
+  border: "rounded",
+  fg: "#cdd6f4",
+  bg: "#1e1e2e",
+  wrap: true,
+  focusable: true,
+  ref: (widget) => {
+    widget.setValue("Initial content\nLine 2\nLine 3");
+  }
+});
+
+const root = render(tree, app);
+```
+
+## Common Patterns
+
+### Note Taking App
+
+```typescript
+const app = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "column",
+  gap: 1
+});
+
+const title = new Text({
+  content: "Notes",
+  bold: true,
+  fg: "cyan"
+});
+
+const editor = new TextArea({
+  width: "100%",
+  height: "100%",
+  border: "single",
+  wrap: true
+});
+editor.setFocusable(true);
+editor.focus();
+
+app.append(title);
+app.append(editor);
+```
+
+### Markdown Editor with Preview
+
+```typescript
+const container = new Box({
+  width: "100%",
+  height: "100%",
+  flexDirection: "row",
+  gap: 2
+});
+
+// Editor pane
+const editor = new TextArea({
+  width: "50%",
+  height: "100%",
+  border: "single",
+  wrap: true
+});
+editor.setFocusable(true);
+
+// Preview pane
+const preview = new Text({
+  content: "",
+  format: "markdown"
+});
+preview.setWidth("50%");
+
+for (const event of app.drainEvents()) {
+  if (event.type === "change" && event.target === editor.handle) {
+    const markdown = editor.getValue();
+    preview.setContent(markdown);
+  }
+}
+
+container.append(editor);
+container.append(preview);
+```
+
+### Terminal-style Log Viewer
+
+```typescript
+const logViewer = new TextArea({
+  width: "100%",
+  height: 20,
+  border: "single",
+  fg: "green",
+  bg: "black",
+  wrap: false
+});
+
+function appendLog(message: string) {
+  const current = logViewer.getValue();
+  const timestamp = new Date().toISOString();
+  const newContent = current + `[${timestamp}] ${message}\n`;
+  logViewer.setValue(newContent);
+  
+  // Scroll to bottom by moving cursor to last line
+  const lines = logViewer.getLineCount();
+  logViewer.setCursor(lines - 1, 0);
+}
+
+appendLog("Application started");
+appendLog("Loading configuration...");
+```
+
+## Best Practices
+
+- Always call `setFocusable(true)` to enable keyboard input
+- Set explicit `width` and `height` for predictable layout
+- Use `wrap: true` for prose and notes, `wrap: false` for code
+- Handle `change` events to implement auto-save or live preview
+- Use `getLineCount()` to display line numbers or scroll indicators
+- Set cursor position after programmatic content updates
+- Combine with syntax highlighting by using a `Text` widget for preview
+- Provide visual feedback for focus state (border colors)
+
+## Keyboard Controls
+
+When focused, TextArea supports:
+
+- **Typing** — Insert characters at cursor
+- **Enter** — Insert newline
+- **Backspace** — Delete character before cursor
+- **Delete** — Delete character at cursor
+- **Arrow keys** — Navigate cursor (up, down, left, right)
+- **Home/End** — Jump to line start/end
+- **Ctrl+Home/End** — Jump to document start/end
+- **Tab** — Move to next focusable widget (or insert tab if configured)
+
+## Word Wrap Behavior
+
+When `wrap: true`:
+
+- Long lines automatically wrap to fit within the widget width
+- Visual wrapping only — content still contains original line breaks
+- Cursor navigation respects visual lines
+- Horizontal scrolling is disabled
+
+When `wrap: false`:
+
+- Long lines extend beyond visible area
+- Horizontal scrolling enabled
+- Cursor navigation moves through actual characters
+
+## See Also
+
+- [Input](/api/widgets/input) — Single-line text input
+- [Widget Base Class](/api/widget) — Inherited methods and properties
+- [Events Guide](/concepts/events) — Event handling patterns
+- [Focus Management](/api/widget#focus) — Controlling focus

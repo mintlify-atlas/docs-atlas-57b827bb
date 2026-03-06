@@ -1,0 +1,254 @@
+---
+title: Borders
+description: Border styles, colors, and rendering in Kraken TUI
+---
+
+## Overview
+
+Kraken TUI supports five border styles using Unicode box-drawing characters. Borders can be styled with custom colors and applied to any widget.
+
+## Border Styles
+
+| Style | Enum Value | Characters | Description |
+|-------|------------|------------|-------------|
+| `"none"` | 0 | - | No border |
+| `"single"` | 1 | `┌─┐│└┘` | Single-line border |
+| `"double"` | 2 | `╔═╗║╚╝` | Double-line border |
+| `"rounded"` | 3 | `╭─╮│╰╯` | Rounded corners |
+| `"bold"` | 4 | `┏━┓┃┗┛` | Bold/thick lines |
+
+## BorderStyle Enum
+
+From `types.rs`:
+
+```rust
+#[repr(u8)]
+pub enum BorderStyle {
+    None = 0,
+    Single = 1,
+    Double = 2,
+    Rounded = 3,
+    Bold = 4,
+}
+```
+
+Each border style defines a set of six characters:
+- Top-left corner
+- Top-right corner
+- Bottom-left corner
+- Bottom-right corner
+- Horizontal line
+- Vertical line
+
+## Setting Borders
+
+### Widget Border
+
+Set border style on any widget:
+
+```typescript
+const box = new Box({ width: 20, height: 10 });
+box.setBorderStyle("rounded");
+
+const input = new Input({ width: 30, border: "single" });
+input.setBorderStyle("double");
+```
+
+### Border Colors
+
+Borders use the widget's foreground color by default, but can be customized:
+
+```typescript
+const box = new Box({ border: "rounded" });
+
+// The border inherits the widget's foreground color
+box.setForeground("cyan");
+
+// In themes, you can set border colors separately:
+const theme = Theme.create();
+theme.setBorderColor("#6c7086");
+```
+
+## Widget Constructor Options
+
+Most widgets accept a `border` option:
+
+```typescript
+const input = new Input({
+  width: 30,
+  height: 3,
+  border: "rounded",
+});
+
+const select = new Select({
+  options: ["Option 1", "Option 2"],
+  border: "single",
+});
+
+const scrollBox = new ScrollBox({
+  width: "100%",
+  height: 20,
+  border: "double",
+});
+```
+
+## Border Rendering
+
+Borders consume one cell of space on each edge. The content area is calculated as:
+
+```typescript
+if (border_style != BorderStyle::None) {
+  content_x = x + 1;
+  content_y = y + 1;
+  content_width = width - 2;
+  content_height = height - 2;
+}
+```
+
+For example, a box with `width: 20, height: 10` and a border has:
+- Total dimensions: 20×10 cells
+- Content area: 18×8 cells (excluding border)
+- Border consumes: 2 cells width, 2 cells height
+
+## Complete Examples
+
+### Basic Border Usage
+
+```typescript
+import { Kraken, Box, Text } from "kraken-tui";
+
+const app = Kraken.init();
+
+const panel = new Box({
+  width: 40,
+  height: 10,
+  border: "rounded",
+});
+panel.setForeground("cyan");
+
+const content = new Text({ content: "Bordered content" });
+panel.append(content);
+
+app.setRoot(panel);
+app.render();
+```
+
+### Different Border Styles
+
+```typescript
+const container = new Box({
+  width: "100%",
+  flexDirection: "column",
+  gap: 1,
+});
+
+const styles = ["none", "single", "double", "rounded", "bold"];
+
+for (const style of styles) {
+  const box = new Box({
+    width: 30,
+    height: 3,
+    border: style as any,
+  });
+  const label = new Text({ content: `Border: ${style}` });
+  box.append(label);
+  container.append(box);
+}
+```
+
+### Themed Borders
+
+```typescript
+import { Theme } from "kraken-tui";
+
+// Custom theme with border defaults
+const theme = Theme.create();
+
+// Set global border style
+theme.setBorderStyle("single");
+theme.setBorderColor("#6c7086");
+
+// Set per-widget-type borders
+theme.setTypeBorderStyle("input", "rounded");
+theme.setTypeBorderStyle("textarea", "single");
+
+// Apply theme to a subtree
+const panel = new Box({ width: 40, height: 20 });
+app.bindTheme(theme.handle, panel.handle);
+```
+
+### Input Field with Border
+
+```typescript
+const input = new Input({
+  width: 40,
+  height: 3,
+  border: "rounded",
+  maxLength: 100,
+});
+input.setForeground("white");
+input.setBackground("#1e1e2e");
+input.setFocusable(true);
+```
+
+### ScrollBox with Border
+
+```typescript
+const scrollBox = new ScrollBox({
+  width: 60,
+  height: 15,
+  border: "single",
+});
+
+const longText = new Text({
+  content: "Very long content that will scroll...",
+  width: "100%",
+  height: 40,
+});
+
+scrollBox.append(longText);
+```
+
+## Border Characters Reference
+
+### Single (`"single"`)
+```
+┌─────────┐
+│         │
+│ Content │
+│         │
+└─────────┘
+```
+
+### Double (`"double"`)
+```
+╔═════════╗
+║         ║
+║ Content ║
+║         ║
+╚═════════╝
+```
+
+### Rounded (`"rounded"`)
+```
+╭─────────╮
+│         │
+│ Content │
+│         │
+╰─────────╯
+```
+
+### Bold (`"bold"`)
+```
+┏━━━━━━━━━┓
+┃         ┃
+┃ Content ┃
+┃         ┃
+┗━━━━━━━━━┛
+```
+
+## Related APIs
+
+- [Colors](/api/styling/colors) - Setting border colors
+- [Layout Properties](/api/styling/layout) - Widget sizing and spacing
+- [Theme API](/api/core/theme) - Theme-based border defaults

@@ -1,0 +1,315 @@
+---
+title: Animation Properties
+description: Animatable properties and the AnimProp enum in Kraken TUI
+---
+
+## Overview
+
+Kraken TUI supports animating six visual properties over time using the `animate()` method. Properties are identified by the `AnimProp` enum.
+
+## AnimProp Enum
+
+From `animation-constants.ts` and `types.rs`:
+
+```typescript
+export const AnimProp = {
+  Opacity: 0,
+  FgColor: 1,
+  BgColor: 2,
+  BorderColor: 3,
+  PositionX: 4,
+  PositionY: 5,
+} as const;
+```
+
+```rust
+#[repr(u8)]
+pub enum AnimProp {
+    Opacity = 0,
+    FgColor = 1,
+    BgColor = 2,
+    BorderColor = 3,
+    PositionX = 4,
+    PositionY = 5,
+}
+```
+
+## Property Types
+
+| Property | Enum Value | Type | Range | Description |
+|----------|------------|------|-------|-------------|
+| `opacity` | 0 | f32 | 0.0 - 1.0 | Widget opacity (0 = invisible, 1 = opaque) |
+| `fgColor` | 1 | u32 | Color | Foreground color (text color) |
+| `bgColor` | 2 | u32 | Color | Background color |
+| `borderColor` | 3 | u32 | Color | Border color |
+| `positionX` | 4 | f32 | Cells | Horizontal offset (v2, ADR-T22) |
+| `positionY` | 5 | f32 | Cells | Vertical offset (v2, ADR-T22) |
+
+## animate() Method
+
+The `Widget.animate()` method creates a timed property animation:
+
+```typescript
+widget.animate({
+  property: "opacity" | "fgColor" | "bgColor" | "borderColor" | "positionX" | "positionY",
+  target: number | string,
+  duration: number,
+  easing?: "linear" | "easeIn" | "easeOut" | "easeInOut" | "cubicIn" | "cubicOut" | "elastic" | "bounce",
+  loop?: boolean,
+}): number  // Returns animation handle
+```
+
+### Parameters
+
+- `property` - Property to animate (see table above)
+- `target` - Target value (color string/number for colors, number for opacity/position)
+- `duration` - Animation duration in milliseconds
+- `easing` - Easing function (default: `"linear"`)
+- `loop` - If true, animation oscillates indefinitely (default: `false`)
+
+### Return Value
+
+Returns an animation handle (u32) that can be used to cancel the animation:
+
+```typescript
+const handle = widget.animate({ property: "opacity", target: 0.5, duration: 300 });
+// Later:
+widget.cancelAnimation(handle);
+```
+
+## Opacity Animation
+
+Animate transparency (0.0 = invisible, 1.0 = opaque):
+
+```typescript
+const box = new Box({ width: 20, height: 10 });
+
+// Fade in
+box.setOpacity(0);
+box.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 500,
+  easing: "easeInOut",
+});
+
+// Fade out
+box.animate({
+  property: "opacity",
+  target: 0,
+  duration: 300,
+  easing: "easeOut",
+});
+```
+
+## Color Animation
+
+Animate foreground, background, or border colors:
+
+```typescript
+const text = new Text({ content: "Hello", fg: "#FF0000" });
+
+// Animate foreground color
+text.animate({
+  property: "fgColor",
+  target: "#00FF00",
+  duration: 1000,
+  easing: "easeInOut",
+});
+
+// Animate background
+const box = new Box({ bg: "#1e1e2e" });
+box.animate({
+  property: "bgColor",
+  target: "#3e3e4e",
+  duration: 500,
+});
+
+// Animate border color
+const panel = new Box({ border: "rounded" });
+panel.animate({
+  property: "borderColor",
+  target: "cyan",
+  duration: 300,
+  easing: "elastic",
+});
+```
+
+Colors can be specified as:
+- Hex strings: `"#FF0000"`
+- Named colors: `"red"`, `"cyan"`
+- Palette indices: `196`
+
+## Position Animation
+
+Animate widget position offsets (v2, ADR-T22):
+
+```typescript
+const box = new Box({ width: 10, height: 5 });
+
+// Slide horizontally
+box.animate({
+  property: "positionX",
+  target: 20,
+  duration: 500,
+  easing: "easeOut",
+});
+
+// Slide vertically
+box.animate({
+  property: "positionY",
+  target: 10,
+  duration: 500,
+  easing: "bounce",
+});
+
+// Combined motion (run both animations)
+const xHandle = box.animate({ property: "positionX", target: 20, duration: 500 });
+const yHandle = box.animate({ property: "positionY", target: 10, duration: 500 });
+```
+
+Position animations modify `render_offset` which shifts the widget's rendered position without affecting layout.
+
+## Looping Animations
+
+Set `loop: true` to create oscillating animations:
+
+```typescript
+// Pulsing opacity
+box.animate({
+  property: "opacity",
+  target: 0.5,
+  duration: 1000,
+  easing: "easeInOut",
+  loop: true,  // Oscillates between current and target
+});
+
+// Color cycling
+text.animate({
+  property: "fgColor",
+  target: "#FF0000",
+  duration: 2000,
+  loop: true,
+});
+```
+
+## Canceling Animations
+
+```typescript
+const handle = widget.animate({
+  property: "opacity",
+  target: 0,
+  duration: 5000,
+});
+
+// Cancel before completion
+widget.cancelAnimation(handle);
+// Widget retains current animated value
+```
+
+## Built-In Animation Helpers
+
+Kraken provides three convenience methods:
+
+### spinner()
+
+Cycles through braille frames:
+
+```typescript
+const handle = text.spinner({ interval: 80 });
+// Later:
+widget.cancelAnimation(handle);
+```
+
+### progress()
+
+Opacity 0 → 1 transition:
+
+```typescript
+const handle = widget.progress({
+  duration: 1000,
+  easing: "easeOut",
+});
+```
+
+### pulse()
+
+Infinite opacity oscillation:
+
+```typescript
+const handle = widget.pulse({
+  duration: 1500,
+  easing: "easeInOut",
+});
+```
+
+## Complete Example
+
+```typescript
+import { Kraken, Box, Text } from "kraken-tui";
+
+const app = Kraken.init();
+
+const box = new Box({
+  width: 30,
+  height: 10,
+  border: "rounded",
+});
+box.setBackground("#1e1e2e");
+box.setForeground("cyan");
+
+const text = new Text({ content: "Animating..." });
+box.append(text);
+
+// Fade in
+box.setOpacity(0);
+const fadeIn = box.animate({
+  property: "opacity",
+  target: 1.0,
+  duration: 500,
+  easing: "easeInOut",
+});
+
+// After fade-in, start color animation
+setTimeout(() => {
+  box.animate({
+    property: "bgColor",
+    target: "#3e3e4e",
+    duration: 1000,
+    easing: "easeInOut",
+  });
+}, 500);
+
+// Pulsing text
+text.pulse({ duration: 1500, easing: "easeInOut" });
+
+app.setRoot(box);
+
+// Animation loop
+let running = true;
+while (running) {
+  app.readInput(16);
+  for (const event of app.drainEvents()) {
+    if (event.type === "key" && event.keyCode === 0x010E) {  // Escape
+      running = false;
+    }
+  }
+  app.render();  // Advances animations
+}
+
+app.shutdown();
+```
+
+## Implementation Notes
+
+- Animations are advanced during `render()` using delta-time (ADR-T13)
+- Multiple animations can run on the same widget simultaneously
+- Color interpolation is per-channel RGB lerp for RGB colors
+- Position animations use `render_offset` (ADR-T22) for GPU-style transforms
+- Opacity is applied during cell rendering (multiplicative blend)
+
+## Related APIs
+
+- [Easing Functions](/api/animation/easing) - Timing curves
+- [Colors](/api/styling/colors) - Color format reference
+- [Theme API](/api/core/theme) - Theme-based animations
